@@ -1,0 +1,30 @@
+{
+  "label": "Bohuslav Balbín: Rozmanitosti z historie Království českého – data",
+  "description": "Text a rejstříky edice Balbínových Miscellanea historica regni Bohemiae (datový balíček aplikace balbin-miscellanea)",
+  "id": "https://balbin-miscellanea.example.org/apps/balbin-miscellanea-data",
+  "extends": [
+    "data-package"
+  ],
+  "pkg": {
+    "abbrev": "balbin-miscellanea-data",
+    "version": "0.1.0",
+    "website": "https://balbin-miscellanea.example.org",
+    "author": "balbin-miscellanea"
+  },
+  "indexing": {
+    "jats": {
+      "enable": false
+    },
+    "docbook": {
+      "enable": false
+    },
+    "tei": {
+      "enable": true,
+      "context": "div"
+    }
+  },
+  "editable": [
+    "^collection\\.xconf$",
+    "^index\\.xql$"
+  ]
+}

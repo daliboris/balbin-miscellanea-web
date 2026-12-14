@@ -1,0 +1,5 @@
+<package xmlns="http://expath.org/ns/pkg" name="https://balbin-miscellanea.example.org/apps/balbin-miscellanea-data" abbrev="balbin-miscellanea-data" version="0.1.0" spec="1.0">
+    <title>Bohuslav Balbín: Rozmanitosti z historie Království českého – data</title>
+    <dependency processor="http://exist-db.org" semver-min="6.2.0"/>
+    
+</package>

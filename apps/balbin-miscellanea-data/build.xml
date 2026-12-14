@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Own file of the project (the profile data-package has no build): packs the data
+    package into build/<abbrev>-<version>.xar. Called by scripts/generate.* ("ant -q") and
+    scripts/install-packages.* ("ant -q -Dexclude.test=true" unless -WithTest): with the
+    property exclude.test set, the test document of the print (data/**/*.test.xml) is left
+    out of the XAR, so that it does not reach the production server.
+-->
+<project default="xar" name="balbin-miscellanea-data">
+    <xmlproperty file="expath-pkg.xml"/>
+    <property name="project.version" value="${package(version)}"/>
+    <property name="project.app" value="${package(abbrev)}"/>
+    <property name="build.dir" value="build"/>
+
+    <target name="clean">
+        <delete includeemptydirs="true" failonerror="false">
+            <fileset dir="${build.dir}" includes="**/*"/>
+        </delete>
+    </target>
+
+    <target name="xar" depends="clean" description="create the XAR file in the build folder">
+        <mkdir dir="${build.dir}"/>
+        <zip destfile="${build.dir}/${project.app}-${project.version}.xar">
+            <fileset dir="${basedir}">
+                <include name="**/*"/>
+                <exclude name="${build.dir}/**"/>
+                <exclude name="build.xml"/>
+                <exclude name="README.md"/>
+                <exclude name=".existdb.json"/>
+                <exclude name=".gitignore"/>
+                <exclude name="install-log.xml"/>
+                <exclude name="data/**/*.test.xml" if="exclude.test"/>
+            </fileset>
+        </zip>
+    </target>
+</project>

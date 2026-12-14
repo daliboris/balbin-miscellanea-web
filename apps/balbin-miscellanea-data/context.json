@@ -1,0 +1,71 @@
+{
+  "actions" : [ {
+    "app" : "jinks",
+    "description" : "Reindex the data",
+    "label" : "Reindex data",
+    "name" : "reindex"
+  }, {
+    "app" : "jinks",
+    "description" : "Download the app as a `.xar` file",
+    "label" : "Download",
+    "name" : "download"
+  }, {
+    "app" : "jinks",
+    "description" : "Sync the app to a directory on the local file system",
+    "label" : "Sync",
+    "name" : "file-sync",
+    "parameters" : [ {
+      "required" : true,
+      "description" : "The path to the target directory",
+      "label" : "Directory",
+      "name" : "target"
+    } ]
+  } ],
+  "profiles" : [ "data-package" ],
+  "_lastModified" : "2026-12-14T10:11:55.203Z",
+  "label" : "Bohuslav Balbín: Rozmanitosti z historie Království českého – data",
+  "editable" : [ "^collection\\.xconf$", "^index\\.xql$" ],
+  "version" : "1.0.1",
+  "id" : "https://balbin-miscellanea.example.org/apps/balbin-miscellanea-data",
+  "_overwrite" : "all",
+  "_update" : true,
+  "_noDeploy" : false,
+  "profile-versions" : {
+    "data-package" : "1.0.1"
+  },
+  "profile-changes" : { },
+  "template-suffix" : "\\.tpl",
+  "ignore" : [ "repo.xml" ],
+  "target" : "/db/apps/balbin-miscellanea-data",
+  "indexing" : {
+    "tei" : {
+      "enable" : true,
+      "context" : "div"
+    },
+    "docbook" : {
+      "enable" : false
+    },
+    "jats" : {
+      "enable" : false
+    }
+  },
+  "pkg" : {
+    "website" : "https://balbin-miscellanea.example.org",
+    "abbrev" : "balbin-miscellanea-data",
+    "author" : "balbin-miscellanea",
+    "version" : "0.1.0",
+    "permissions" : "rw-r--r--",
+    "user" : {
+      "password" : "simple",
+      "name" : "tei",
+      "group" : "tei"
+    }
+  },
+  "description" : "Text a rejstříky edice Balbínových Miscellanea historica regni Bohemiae (datový balíček aplikace balbin-miscellanea)",
+  "_dry" : false,
+  "source" : "/db/apps/jinks/profiles/data-package",
+  "type" : "base",
+  "skip" : [ "^doc/.*$", "setup.xql", "config.json" ],
+  "order" : 0,
+  "$schema" : "../../schema/jinks.json"
+}
