@@ -1,0 +1,132 @@
+{
+  "label": "Bohuslav Balbín: Rozmanitosti z historie Království českého",
+  "description": "Edice českého překladu Balbínových Miscellanea historica regni Bohemiae s faksimilemi a rejstříky",
+  "id": "https://balbin-miscellanea.example.org/apps/balbin-miscellanea",
+  "extends": [
+    "base10",
+    "theme-base10",
+    "modern-theme",
+    "iiif",
+    "registers",
+    "landing-page"
+  ],
+  "pkg": {
+    "abbrev": "balbin-miscellanea",
+    "version": "0.2.0"
+  },
+  "odds": [
+    "balbin.odd"
+  ],
+  "defaults": {
+    "$replace": [
+      "languages"
+    ],
+    "data": "/db/apps/balbin-miscellanea-data/data",
+    "data-exclude": [
+      "doc($config:data-root || '/landing/landing.xml')//tei:text"
+    ],
+    "language": "cs",
+    "languages": [
+      "cs",
+      "en"
+    ],
+    "odd": "balbin.odd",
+    "view": "page"
+  },
+  "features": {
+    "iiif": {
+      "enabled": true,
+      "viewer": "pb-tify"
+    },
+    "register": {
+      "enabled": true,
+      "description": "select"
+    },
+    "toc": {
+      "enabled": true
+    }
+  },
+  "theme": {
+    "colors": {
+      "palette": "beige"
+    },
+    "layout": {
+      "after": {
+        "mode": "tabs",
+        "width": "min(42vw, 44rem)"
+      }
+    },
+    "content": {
+      "max-width": "68ch"
+    },
+    "fonts": {
+      "content": {
+        "family": "'Libertinus Serif', Georgia, serif"
+      }
+    }
+  },
+  "menu": {
+    "$replace": [
+      "items"
+    ],
+    "delete": false,
+    "items": [
+      {
+        "url": "browse.html",
+        "id": "browse"
+      },
+      {
+        "url": "people",
+        "id": "people"
+      },
+      {
+        "url": "noble-houses",
+        "id": "noble-houses"
+      },
+      {
+        "url": "places",
+        "id": "places"
+      },
+      {
+        "url": "organizations",
+        "id": "organizations"
+      }
+    ]
+  },
+  "api": [
+    {
+      "spec": "balbin-api.json",
+      "prefix": "bm",
+      "path": "balbin-api.xql",
+      "id": "https://balbin-miscellanea.example.org/ns/api"
+    },
+    {
+      "spec": "page-cache.json",
+      "prefix": "pc",
+      "path": "page-cache.xql",
+      "id": "https://balbin-miscellanea.example.org/ns/page-cache"
+    }
+  ],
+  "styles": [
+    "resources/css/balbin.css"
+  ],
+  "script": {
+    "custom": [
+      "resources/scripts/balbin.js"
+    ]
+  },
+  "templating": {
+    "use": [
+      "templates/balbin-blocks.html"
+    ],
+    "modules": {
+      "https://balbin-miscellanea.example.org/ns/api": {
+        "at": "modules/balbin-api.xql",
+        "prefix": "bm"
+      }
+    }
+  },
+  "i18n": [
+    "balbin"
+  ]
+}

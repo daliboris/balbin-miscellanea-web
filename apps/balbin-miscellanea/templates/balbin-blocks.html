@@ -1,0 +1,90 @@
+<template>
+    <!--
+        Own blocks of the edition (registered in config.json, templating.use);
+        appended to the blocks of the profiles (customize-templates skill).
+    -->
+    [% template toolbar %]
+    [% if exists($context?doc) %]
+    <li class="view-toggle">
+        <!-- page view (default, defaults.view) or whole chapters (view=div, units by
+             $nav:division-depth in modules/navigation-tei.xql); the state is the URL
+             parameter view, read by pb-view (docs/development.md, Page and chapter view) -->
+        <pb-toggle-feature name="view" on="div" off="page" default="[[ if ($context?doc?view = 'div') then 'on' else 'off' ]]"
+            emit="transcription" subscribe="transcription"><pb-i18n key="balbin.view-chapters">Whole chapters</pb-i18n></pb-toggle-feature>
+    </li>
+    [% endif %]
+    [% if exists($context?doc) and $context?features?iiif?enabled %]
+    [% let $witnesses = bm:witnesses($context?doc?content) %]
+    [% if exists($witnesses) %]
+    <li class="witness-select">
+        <!-- witness of the facsimile: parameter witness of balbin.odd (manifest of pb-facs-link).
+             Items: only the witnesses the document has (bm:witnesses in modules/balbin-api.xql;
+             one item for one witness, no switch without facsimile).
+             The name is the URL parameter of the index of the selected item; it must differ
+             from the property witness, or the index (0, 1) overwrites it (docs/gotchas.md). -->
+        <pb-select-feature name="facsimile" label="balbin.witness" emit="transcription" subscribe="transcription"
+            items="[[ serialize(array { for $w in $witnesses return map { 'name': 'balbin.witness-' || lower-case($w), 'properties': map { 'witness': $w } } }, map { 'method': 'json' }) ]]"/>
+    </li>
+    [% endif %]
+    [% endlet %]
+    [% endif %]
+    [% if exists($context?entity-data?root) %]
+    <!-- register page of an entry: previous and next entry in the order of the list of all
+         entries of the register (bm:neighbours in modules/balbin-api.xql); arrow keys in
+         resources/scripts/balbin.js -->
+    [% let $nav = bm:neighbours($context?entity-data?root) %]
+    <li class="toolbar-navigation entity-navigation">
+        <span role="group" class="light">
+            [% if exists($nav?previous) %]
+            <a class="entity-nav" rel="prev" href="[[ $context-path ]]/[[ $nav?previous?path ]]" title="[[ $nav?previous?name ]]">
+                <svg xmlns="http://www.w3.org/2000/svg" class="ionicon" viewBox="0 0 512 512">
+                    <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M328 112L184 256l144 144"/>
+                </svg>
+                <span><pb-i18n key="toolbar.previous"/></span>
+            </a>
+            [% else %]
+            <span class="entity-nav" aria-disabled="true">
+                <svg xmlns="http://www.w3.org/2000/svg" class="ionicon" viewBox="0 0 512 512">
+                    <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M328 112L184 256l144 144"/>
+                </svg>
+                <span><pb-i18n key="toolbar.previous"/></span>
+            </span>
+            [% endif %]
+            [% if exists($nav?next) %]
+            <a class="entity-nav" rel="next" href="[[ $context-path ]]/[[ $nav?next?path ]]" title="[[ $nav?next?name ]]">
+                <span><pb-i18n key="toolbar.next"/></span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="ionicon" viewBox="0 0 512 512">
+                    <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M184 112l144 144-144 144"/>
+                </svg>
+            </a>
+            [% else %]
+            <span class="entity-nav" aria-disabled="true">
+                <span><pb-i18n key="toolbar.next"/></span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="ionicon" viewBox="0 0 512 512">
+                    <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="48" d="M184 112l144 144-144 144"/>
+                </svg>
+            </span>
+            [% endif %]
+        </span>
+        [# the browser loads the neighbours when idle, which also renders them into the
+           page cache of the server (modules/page-cache.xql): the next click is fast #]
+        [% for $target in ($nav?previous, $nav?next) %]
+        <link rel="prefetch" href="[[ $context-path ]]/[[ $target?path ]]"/>
+        [% endfor %]
+    </li>
+    [% endlet %]
+    [% endif %]
+    [% if exists($context?entity-data?root) or $context?request?parameters?file = ('people', 'places', 'noble-houses', 'organizations') %]
+    <!-- register lists and register pages of an entry: text size by pb-zoom, which sets
+         the global zoom factor pb-zoom-factor (kept in localStorage, shared with the text); the
+         toolbar zoom of the profile needs a document (toolbar.html). Sizes in
+         resources/css/balbin.css. -->
+    <li class="register-zoom">
+        <span role="group" class="light">
+            <pb-zoom direction="in" icon="icons:zoom-in"/>
+            <pb-zoom direction="out" icon="icons:zoom-out"/>
+        </span>
+    </li>
+    [% endif %]
+    [% endtemplate %]
+</template>

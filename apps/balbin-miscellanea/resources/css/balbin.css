@@ -1,0 +1,302 @@
+/*
+ * Own styles of the page (registered in config.json, "styles"). The text inside pb-view
+ * (shadow DOM) is styled by resources/odd/balbin.css (rendition of balbin.odd).
+ */
+
+/* ---- serif font of the text, the notes and the registers: Libertinus Serif 7.051
+   (SIL Open Font License 1.1, resources/fonts/libertinus/OFL.txt), self-hosted. It is
+   named in config.json (theme.fonts.content.family = --jinks-content-font-family, which
+   pb-view uses for the text, --pb-footnote-font-family for the notes); the faces are
+   declared here, at document level, because @font-face inside a shadow root is ignored.
+   Weights: 400 text, 600 headings in the text (resources/odd/balbin.css), 700 bold. ---- */
+@font-face {
+    font-family: 'Libertinus Serif';
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/libertinus/LibertinusSerif-Regular.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Libertinus Serif';
+    font-style: italic;
+    font-weight: 400;
+    font-display: swap;
+    src: url('../fonts/libertinus/LibertinusSerif-Italic.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Libertinus Serif';
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url('../fonts/libertinus/LibertinusSerif-Semibold.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Libertinus Serif';
+    font-style: italic;
+    font-weight: 600;
+    font-display: swap;
+    src: url('../fonts/libertinus/LibertinusSerif-SemiboldItalic.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Libertinus Serif';
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/libertinus/LibertinusSerif-Bold.woff2') format('woff2');
+}
+@font-face {
+    font-family: 'Libertinus Serif';
+    font-style: italic;
+    font-weight: 700;
+    font-display: swap;
+    src: url('../fonts/libertinus/LibertinusSerif-BoldItalic.woff2') format('woff2');
+}
+
+/* register pages: the lists of entries and the detail of an entry in the font of the
+   text (the filter form above a list stays in the font of the interface) */
+.people .list pb-split-list,
+.places .list pb-split-list,
+.fixed-layout > main > section.person,
+.fixed-layout > main > section.place,
+.fixed-layout > main > section.organization {
+    --jinks-heading-font-family: var(--jinks-content-font-family);
+    --pb-heading-font-family: var(--jinks-content-font-family);
+    font-family: var(--jinks-content-font-family);
+}
+
+/* register lists and register pages: text size by the zoom buttons of the toolbar
+   (pb-zoom in templates/balbin-blocks.html sets the global --pb-zoom-factor, kept in
+   localStorage and shared with the text in pb-view). 1em keeps the size of the theme at
+   factor 1; sizes inside (headings of the theme, own sizes below) are in em, so they
+   scale with it. */
+.people .list pb-split-list,
+.places .list pb-split-list,
+.fixed-layout > main > section.person,
+.fixed-layout > main > section.place,
+.fixed-layout > main > section.organization {
+    font-size: calc(1em * var(--pb-zoom-factor, 1));
+}
+
+/* ---- register page of an entry (balbin.odd, model sequence of mode register-details):
+        the same layout for persons, noble houses, places and organizations ---- */
+/* organizations: placed like section.person and section.place of registers-theme.css */
+.fixed-layout > main > section.organization {
+    flex: 0 1 auto;
+    width: 100%;
+    max-width: var(--pb-view-max-width);
+    margin-left: auto;
+    margin-right: auto;
+    padding: 1rem 1rem 0;
+}
+.entity-description {
+    margin: 0 0 1rem 0;
+}
+/* labelled fields: label column and value column, the same indentation everywhere */
+.entity-field {
+    display: grid;
+    grid-template-columns: 9em minmax(0, 1fr);
+    column-gap: 1rem;
+    margin: 0 0 0.35rem 0;
+}
+.entity-label {
+    color: var(--jinks-colors-700, #555);
+    font-style: italic;
+}
+/* links to external authorities (ptr) and variant names: a bulleted list, one item per
+   line */
+.entity-field ul.links,
+.entity-field ul.variants {
+    display: block;
+    margin: 0;
+    padding: 0 0 0 1.25rem;
+    list-style: disc outside;
+}
+/* variant names in the size and colour of the other fields (resources/odd/balbin.css makes
+   .variants smaller and grey for the popover) */
+.entity-field ul.variants {
+    font-size: inherit;
+    color: inherit;
+}
+/* no "; " between the items: registers-theme.css of the profile separates the variants of
+   a person (.person .variant:not(:first-child)::before) */
+.entity-field ul.variants li.variant::before {
+    content: none;
+}
+.entity-field ul.links li,
+.entity-field ul.variants li {
+    display: list-item;
+    margin: 0;
+    padding: 0;
+    list-style: inherit;
+}
+/* references in the text: snippets with the page of the original print */
+.entity-mentions {
+    margin-top: 2rem;
+}
+.entity-mentions h2 {
+    font-size: 1.3em;
+    margin-bottom: 0.5rem;
+}
+.entity-mentions .mentions-count {
+    font-weight: normal;
+    margin-left: 0.3em;
+}
+.mentions-document h3 {
+    font-size: 1em;
+    font-weight: normal;
+    font-style: italic;
+    margin: 0.75rem 0 0.25rem 0;
+}
+ol.mentions {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+li.mention {
+    display: grid;
+    grid-template-columns: 9em minmax(0, 1fr);
+    column-gap: 1rem;
+    margin: 0;
+    padding: 0.3rem 0;
+    border-bottom: 1px solid var(--jinks-colors-200, #e5e5e5);
+}
+li.mention mark {
+    background-color: var(--balbin-highlight-color, #fbe7a1);
+    color: inherit;
+    padding: 0 0.1em;
+}
+@media (max-width: 768px) {
+    .entity-field,
+    li.mention {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* ---- width of the text: grows with the space the side panels leave ----
+   --jinks-content-max-width is theme.content.max-width of config.json (the measure with
+   both panels shown); every hidden panel adds 12ch. --balbin-margin-width is the margin
+   pb-view reserves beside the text for the marginal summaries (.margin-note). */
+.fixed-layout {
+    --balbin-margin-width: 200px;
+    --balbin-measure: var(--jinks-content-max-width);
+}
+.fixed-layout:has(> .before.hidden),
+.fixed-layout:has(> .after.hidden) {
+    --balbin-measure: calc(var(--jinks-content-max-width) + 12ch);
+}
+.fixed-layout:has(> .before.hidden):has(> .after.hidden) {
+    --balbin-measure: calc(var(--jinks-content-max-width) + 24ch);
+}
+@media (min-width: 769px) {
+    .fixed-layout > main pb-view {
+        --pb-view-max-width: calc(var(--balbin-measure) + var(--balbin-margin-width) + var(--balbin-page-gutter) - 2rem);
+        width: 100%;
+        max-width: var(--pb-view-max-width);
+        margin-inline: auto;
+        transition: max-width 0.4s ease;
+    }
+}
+/* gap between the text and the left panel (table of contents): without it the text
+   touched the panel. It also holds the page numbers of the original print (3.25rem wide
+   incl. their gap to the text, resources/odd/balbin.css): 0.75rem remain between the
+   panel and the numbers; the gutter beyond the former gap of 2rem is added to the width
+   of pb-view, so the text keeps its measure. */
+.fixed-layout {
+    --balbin-page-gutter: 4rem;
+}
+.fixed-layout > main pb-view::part(content) {
+    padding-left: var(--balbin-page-gutter);
+}
+
+/* No own margin for the marginal summaries: pb-view (pb-components 3.6) reserves 200px
+   itself when the text contains .margin-note (#view:has(.margin-note), from 769px); an
+   own padding of the same size added to it left 165px for the text with both side panels
+   shown. */
+
+/* ---- previous and next entry on the register page of an entry
+        (templates/balbin-blocks.html): links styled like the labelled pb-navigation of
+        the text (modern-theme.css) ---- */
+.toolbar [role="group"] > .entity-nav {
+    height: 100%;
+    min-width: var(--jinks-toolbar-segment-cell-width);
+    margin: 0;
+    padding: 0 0.625rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border: none;
+    border-left: 1px solid var(--jinks-toolbar-segment-border-color);
+    border-radius: 0;
+    background-color: transparent;
+    color: var(--jinks-toolbar-segment-color);
+    text-decoration: none;
+    transition: var(--jinks-toolbar-segment-transition);
+}
+.toolbar [role="group"] > .entity-nav:first-child {
+    border-left: none;
+}
+.toolbar [role="group"] > .entity-nav > span {
+    white-space: nowrap;
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+.toolbar [role="group"] > a.entity-nav:hover {
+    background-color: var(--jinks-toolbar-segment-hover-bg);
+    color: var(--jinks-toolbar-segment-hover-color) !important;
+}
+.toolbar [role="group"] > .entity-nav[aria-disabled="true"] {
+    opacity: var(--jinks-toolbar-segment-unavailable-opacity, 0.3);
+    cursor: default;
+}
+
+/* ---- witness of the facsimile in the toolbar ---- */
+.witness-select pb-select-feature {
+    min-width: 12rem;
+}
+
+/* ---- switch between the page view and whole chapters in the toolbar ---- */
+.view-toggle pb-toggle-feature {
+    white-space: nowrap;
+}
+
+/* ---- switch in the header of the register panel: lists of a newly loaded page or
+   chapter open or closed (resources/scripts/balbin.js) ---- */
+.register-panel-header {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0.25rem 0;
+    border-bottom: 1px solid var(--jinks-colors-200, #e5e5e5);
+    font-size: 0.8125rem;
+}
+.register-open-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.register-open-toggle input {
+    margin: 0;
+}
+
+/* content of the popover (register entry), when it is rendered outside pb-view */
+.entity-popup {
+    max-width: 28rem;
+    font-size: 0.9rem;
+    line-height: 1.35;
+}
+
+/* ---- current section in the table of contents (resources/scripts/balbin.js): the
+   division where the displayed page or chapter starts; toc.css of the theme gives the
+   focus background only to rows inside details (sections with subsections and their
+   items), here also to top-level items without subsections; weight and a bar at the
+   left edge for all ---- */
+.toc pb-link.active a {
+    font-weight: 600;
+}
+.toc details > summary:has(> pb-link.active),
+.toc ul > li:has(> pb-link.active) {
+    background-color: var(--jinks-color-focus);
+    box-shadow: inset 3px 0 0 var(--pb-link-color, currentColor);
+}

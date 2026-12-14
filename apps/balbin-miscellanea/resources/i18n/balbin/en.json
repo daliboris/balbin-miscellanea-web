@@ -1,0 +1,34 @@
+{
+    "menu": {
+        "Start": "Home",
+        "start": "Home",
+        "browse": "Text",
+        "noble-houses": "Noble houses",
+        "organizations": "Organizations"
+    },
+    "tabs": {
+        "iiif": "Facsimile"
+    },
+    "balbin": {
+        "witness": "Facsimile copy",
+        "witness-onb": "Austrian National Library (ONB)",
+        "witness-nkp": "National Library of the Czech Republic (NKP)",
+        "noble-houses": "Noble houses",
+        "organizations": "Organizations",
+        "view-chapters": "Whole chapters",
+        "registers-open": "Expanded lists",
+        "split-list-all": "all",
+        "entity": {
+            "variants": "Variant names",
+            "birth": "Birth",
+            "death": "Death",
+            "coordinates": "Coordinates",
+            "remark": "Remark",
+            "literature": "Literature",
+            "authorities": "Authorities",
+            "links": "Links",
+            "mentions": "References in the text"
+        },
+        "login-required": "The edition is open to logged in users only. Please log in."
+    }
+}

@@ -1,0 +1,53 @@
+{
+    "menu": {
+        "explore": "Procházet",
+        "collections": "Sbírky",
+        "about": "O edici",
+        "project": "Projekt",
+        "cite": "Jak citovat",
+        "credits": "Poděkování",
+        "partners": "Partneři",
+        "contact": "Kontakt",
+        "team": "Tým"
+    },
+    "breadcrumb": {
+        "collection-root": "Dokumenty",
+        "document-root": "Dokumenty"
+    },
+    "browse": {
+        "category": "Kategorie",
+        "author": "Autor",
+        "title": "Název"
+    },
+    "download": {
+        "label": "Stáhnout",
+        "title": "Stáhnout"
+    },
+    "search": {
+        "title": "Název",
+        "content": "Obsah",
+        "results": "Výsledky hledání"
+    },
+    "register-details": {
+        "document-list": "Dokumenty",
+        "people": "Osoby",
+        "places": "Místa"
+    },
+    "odd": {
+        "licence": "Licence",
+        "sources": "Prameny",
+        "metadata": "Metadata",
+        "previous": "Předchozí",
+        "next": "Následující",
+        "birth": "nar. ",
+        "death": "zem. "
+    },
+    "facets": {
+        "place": "Místo",
+        "author": "Autor"
+    },
+    "toolbar": {
+        "next": "Další",
+        "previous": "Předchozí"
+    }
+}

@@ -1,0 +1,12 @@
+{
+    "menu": {
+        "people": "Osoby",
+        "places": "Místa"
+    },
+    "form": {
+        "description": "Zobrazit popisy"
+    },
+    "tabs": {
+        "register": "Rejstřík"
+    }
+}

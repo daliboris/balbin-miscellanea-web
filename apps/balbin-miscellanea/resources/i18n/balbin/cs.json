@@ -1,0 +1,34 @@
+{
+    "menu": {
+        "Start": "Úvod",
+        "start": "Úvod",
+        "browse": "Text",
+        "noble-houses": "Rody",
+        "organizations": "Organizace"
+    },
+    "tabs": {
+        "iiif": "Faksimile"
+    },
+    "balbin": {
+        "witness": "Exemplář faksimile",
+        "witness-onb": "Rakouská národní knihovna (ONB)",
+        "witness-nkp": "Národní knihovna ČR (NKP)",
+        "noble-houses": "Rody",
+        "organizations": "Organizace",
+        "view-chapters": "Celé kapitoly",
+        "registers-open": "Rozbalené seznamy",
+        "split-list-all": "vše",
+        "entity": {
+            "variants": "Varianty jména",
+            "birth": "Narození",
+            "death": "Úmrtí",
+            "coordinates": "Souřadnice",
+            "remark": "Poznámka",
+            "literature": "Literatura",
+            "authorities": "Autority",
+            "links": "Odkazy",
+            "mentions": "Výskyty v textu"
+        },
+        "login-required": "Obsah edice je přístupný jen přihlášeným uživatelům. Přihlaste se, prosím."
+    }
+}

@@ -1,0 +1,931 @@
+<TEI xmlns="http://www.tei-c.org/ns/1.0" xmlns:pb="http://teipublisher.com/1.0" xml:lang="en">
+    <teiHeader>
+        <fileDesc>
+            <titleStmt>
+                <title>balbin</title>
+                <title>TEI Processing Model Customization for the edition of Balbín's Miscellanea</title>
+            </titleStmt>
+            <publicationStmt>
+                <p>Part of the web app balbin-miscellanea (Jinks / TEI Publisher).</p>
+            </publicationStmt>
+            <sourceDesc>
+                <p>born digital</p>
+            </sourceDesc>
+        </fileDesc>
+        <encodingDesc>
+            <tagsDecl>
+                <rendition source="balbin.css"/>
+            </tagsDecl>
+        </encodingDesc>
+        <revisionDesc>
+            <change when="2026-12-07">Initial version: IIIF facsimile per witness, entity popovers
+                and register sidebar for persons, noble houses, places and organizations.</change>
+            <change when="2026-12-09">Register sidebar of a page inside one paragraph (model of p).</change>
+            <change when="2026-12-09">Register pages: the same layout for all four registers,
+                references in the text as snippets with links to the pages; highlighting of the
+                entity (parameter entity) in the text.</change>
+            <change when="2026-12-13">Registers: the name shown (lists, sidebar, register page, popover, print index) is the first name with @type='header', then main; the print index is sorted by @type='sort'.</change>
+            <change when="2026-12-13">Register page: the description prefers the bio note; paragraphs of an untyped note are unwrapped.</change>
+            <change when="2026-12-13">Register page: variant names as a bulleted list.</change>
+            <change when="2026-12-13">Popovers of the references in the text open on hover (persistent removed).</change>
+            <change when="2026-12-13">Facsimile: the default witness is the first one the document has (ONB, NKP); a document without facsimile gets plain page breaks instead of pb-facs-link.</change>
+        </revisionDesc>
+    </teiHeader>
+    <text>
+        <body>
+            <!--
+                Notes on the source data (docs/gotchas.md):
+                - pb/@facs holds several tokens "WITNESS:graphic-id" (ONB, NKP, LOC-ONB, LOC-NKP);
+                  graphic/@corresp of the referenced graphic is the IIIF image service.
+                - @key of persName/placeName/orgName is the xml:id of an entry in one of the
+                  register files (data/registers); the element name does not always match the
+                  entry type (persName type="noble" may point to a person, placeName to an org),
+                  so the entry is resolved by @key in all registers and its own type decides.
+                - registers are looked up below the data collection of the source document
+                  ($parameters?root): $global:register-root of odd-global.xqm depends on the
+                  load path of the calling module and is wrong in the transform
+                  (docs/gotchas.md).
+                - elementSpec mode="change" replaces all models of teipublisher.odd for the
+                  element; models that stay are repeated (docs/gotchas.md).
+            -->
+            <schemaSpec start="TEI teiCorpus" ident="balbin" source="teipublisher.odd">
+
+                <!-- page break: link to the IIIF image of the selected witness -->
+                <elementSpec ident="pb" mode="change">
+                    <model predicate="$parameters?mode=('toc', 'breadcrumb', 'register')" behaviour="omit"/>
+                    <model output="print" predicate="true()" behaviour="inline" cssClass="pb-print">
+                        <desc>Print: page of the original print as a marker in the text</desc>
+                        <param name="content" value="@n/string()"/>
+                    </model>
+                    <model predicate="$parameters?mode='title'" behaviour="inline">
+                        <param name="content" value="root($parameters?root)//teiHeader/fileDesc/titleStmt"/>
+                        <param name="page" value="head((@n, @facs))"/>
+                        <pb:template xml:space="preserve" xmlns=""><span class="title">[[content]] – [[page]]</span></pb:template>
+                    </model>
+                    <model predicate="normalize-space(@facs) and root($parameters?root)/TEI/facsimile/facsimile/@n = ('ONB', 'NKP')" behaviour="webcomponent" cssClass="facs pb">
+                        <desc>pb-facs-link for pb-tify (only in a document with a facsimile of ONB or NKP;
+                            otherwise the page break below): facs = IIIF manifest of the witness given in the
+                            parameter witness if the document has it, otherwise its first witness in the
+                            order ONB, NKP (as bm:witnesses, the items of the witness switch), generated by
+                            api/manifest (modules/balbin-api.xql);
+                            order = position of the surface of the referenced graphic in the facsimile of
+                            the witness = position of the canvas in the manifest; text: the page in brackets</desc>
+                        <param name="name" value="'pb-facs-link'"/>
+                        <param name="content" value="'[' || @n || ']'"/>
+                        <param name="emit" value="'transcription'"/>
+                        <param name="subscribe" value="'transcription'"/>
+                        <!-- chapter view (view=div): only the page where the chapter starts moves the
+                             viewer on load: the page break before the chapter (model of div) or the
+                             one inside it before any text (chapters II, V); false omits the attribute -->
+                        <param name="emit-on-load" value="not($parameters?view = 'div' and ancestor::div[. is $parameters?root]) or (let $pb := . return empty($parameters?root/descendant::text()[normalize-space()][. &lt;&lt; $pb]))"/>
+                        <param name="facs" value="let $doc := root($parameters?root), $available := ('ONB', 'NKP')[. = $doc/TEI/facsimile/facsimile/@n], $witness := head(($parameters?witness[. = $available], $available)) return 'api/manifest/' || $witness || '/' || encode-for-uri(substring-after(document-uri($doc), '/data/'))"/>
+                        <param name="order" value="let $available := ('ONB', 'NKP')[. = root($parameters?root)/TEI/facsimile/facsimile/@n], $witness := head(($parameters?witness[. = $available], $available)), $token := head(tokenize(@facs, '\s+')[starts-with(., $witness || ':')]), $ref := substring-after($token, ':'), $surface := head(root($parameters?root)/id($ref))/ancestor::surface[1] return count($surface/preceding-sibling::surface) + 1"/>
+                    </model>
+                    <model behaviour="break" cssClass="pb">
+                        <param name="type" value="'page'"/>
+                        <param name="label" value="@n"/>
+                    </model>
+                </elementSpec>
+
+                <!-- names: resolved in all registers by @key -->
+                <elementSpec ident="persName" mode="change">
+                    <model output="fo" behaviour="inline"/>
+                    <model output="print" predicate="@key" behaviour="pass-through">
+                        <desc>Print: anchor of the reference; the index at the end (model of TEI) links
+                            here and paged media fills in the page (target-counter)</desc>
+                        <param name="content" value="node()"/>
+                        <param name="id" value="'ref-' || util:node-id(.)"/>
+                        <pb:template xmlns="" xml:space="preserve"><span id="[[id]]" class="entity">[[content]]</span></pb:template>
+                    </model>
+                    <model output="print" behaviour="inline"/>
+                    <model output="docx" behaviour="inline"/>
+                    <model predicate="$parameters?mode = 'register-details' and ancestor::text" behaviour="pass-through">
+                        <desc>Register page: the reference as a snippet of its paragraph (KWIC; notes inside the
+                            paragraph left out) with a link to its page of the original print; the link carries
+                            the key (ODD parameter entity: the page highlights the references) and the xml:id of
+                            the reference as hash (pb-view scrolls to it)</desc>
+                        <param name="content" value="let $r := . return normalize-space(string-join($r//text()[empty(ancestor::note intersect $r//note)], ''))"/>
+                        <param name="before" value="let $r := ., $b := head((ancestor::*[self::p or self::head or self::note or self::item or self::l or self::cell or self::quote or self::ab][1], ..)), $t := replace(replace(string-join($b//text()[. &lt;&lt; $r][empty(ancestor::note intersect $b//note)], '') || (if (matches(string($r), '^\s')) then ' ' else ''), '\s+', ' '), '^ (.)', '$1') return if (string-length($t) gt 90) then '… ' || replace(substring($t, string-length($t) - 89), '^\S*\s', '') else $t"/>
+                        <param name="after" value="let $r := ., $b := head((ancestor::*[self::p or self::head or self::note or self::item or self::l or self::cell or self::quote or self::ab][1], ..)), $t := replace(replace((if (matches(string($r), '\s$')) then ' ' else '') || string-join($b//text()[. &gt;&gt; $r][empty(ancestor::* intersect $r)][empty(ancestor::note intersect $b//note)], ''), '\s+', ' '), '(.) $', '$1') return if (string-length($t) gt 90) then replace(substring($t, 1, 90), '\s\S*$', '') || ' …' else $t"/>
+                        <param name="page" value="'[' || string(preceding::pb[1]/@n) || ']'"/>
+                        <param name="uri" value="let $pb := preceding::pb[1] return $parameters?context-path || '/' || substring-after(document-uri(root(.)), '/data/') || '?root=' || util:node-id(head(($pb, ancestor::div[last()], ancestor::text))) || '&amp;amp;view=page&amp;amp;entity=' || encode-for-uri(head((@key, @ref))) || '#' || head((@xml:id, 'ref-' || util:node-id(.)))"/>
+                        <pb:template xmlns="" xml:space="preserve"><li class="mention"><a class="mention-page" href="[[uri]]">[[page]]</a> <span class="mention-text">[[before]]<mark>[[content]]</mark>[[after]]</span></li></pb:template>
+                    </model>
+                    <model predicate="$parameters?display='browse' or $parameters?mode=('breadcrumb', 'toc', 'title', 'register-overview')" behaviour="inline"/>
+                    <model predicate="$parameters?mode='register'" behaviour="pass-through">
+                        <desc>Register sidebar: name of the entry with a link to its register page</desc>
+                        <param name="content" value="node()"/>
+                        <param name="alternate" value="../note[@type='bio']"/>
+                        <param name="uri" value="$parameters?context-path || '/' || (if (parent::personGrp) then 'noble-houses' else 'people') || '/' || ../@xml:id"/>
+                        <pb:template xmlns="" xml:space="preserve"><a href="[[uri]]" class="persName"><pb-popover><span slot="default">[[content]]</span><template slot="alternate">[[alternate]]</template></pb-popover></a></pb:template>
+                    </model>
+                    <model predicate="@type='variant' and $parameters?mode = 'register-details'" behaviour="listItem" cssClass="name variant">
+                        <desc>Register page: item of the list of variant names</desc>
+                    </model>
+                    <model predicate="@type='variant'" behaviour="inline" cssClass="name variant"/>
+                    <model predicate="parent::person or parent::personGrp or ancestor::correspContext" behaviour="inline"/>
+                    <model predicate="@key or @ref" behaviour="pass-through">
+                        <desc>Reference in the text: popover with the register entry shown on hover (pb-popover
+                            without persistent, which would open it only on click, and the click follows the link), link to its page; class
+                            entity-highlight when its key is the ODD parameter entity (link from a register page). The entry is
+                            loaded when the popover is shown (remote: api/entity-popup, bm:entity-popup in modules/balbin-api.xql),
+                            not embedded in every reference (rendering time and size of a chapter)</desc>
+                        <param name="content" value="node()"/>
+                        <param name="key" value="encode-for-uri(head((@key, @ref)))"/>
+                        <param name="uri" value="let $entry := head((let $key := head((@key, @ref)) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key))) return if ($entry) then $parameters?context-path || '/' || (if ($entry/self::personGrp) then 'noble-houses' else if ($entry/self::place) then 'places' else if ($entry/self::org) then 'organizations' else 'people') || '/' || $entry/@xml:id else ()"/>
+                        <param name="type" value="if (@type = 'noble') then 'persName noble' else 'persName'"/>
+                        <param name="highlight" value="if (head((@key, @ref)) = $parameters?entity) then ' entity-highlight' else ''"/>
+                        <param name="id" value="head((@xml:id, 'ref-' || util:node-id(.)))"/>
+                        <pb:template xmlns="" xml:space="preserve"><a href="[[uri]]" id="[[id]]" class="entity tei-[[type]][[highlight]]"><pb-popover remote="api/entity-popup/[[key]]"><span slot="default">[[content]]</span><template slot="alternate"><div class="entity-popup entity-popup-loading"><pb-i18n key="dialogs.loading">Loading…</pb-i18n></div></template></pb-popover></a></pb:template>
+                    </model>
+                    <model predicate="@type='noble'" behaviour="inline" cssClass="noble"/>
+                    <model behaviour="inline"/>
+                </elementSpec>
+
+                <elementSpec ident="placeName" mode="change">
+                    <model output="fo" behaviour="inline"/>
+                    <model output="print" predicate="@key" behaviour="pass-through">
+                        <desc>Print: anchor of the reference; the index at the end (model of TEI) links
+                            here and paged media fills in the page (target-counter)</desc>
+                        <param name="content" value="node()"/>
+                        <param name="id" value="'ref-' || util:node-id(.)"/>
+                        <pb:template xmlns="" xml:space="preserve"><span id="[[id]]" class="entity">[[content]]</span></pb:template>
+                    </model>
+                    <model output="print" behaviour="inline"/>
+                    <model output="docx" behaviour="inline"/>
+                    <model predicate="$parameters?mode = 'register-details' and ancestor::text" behaviour="pass-through">
+                        <desc>Register page: the reference as a snippet of its paragraph (KWIC; notes inside the
+                            paragraph left out) with a link to its page of the original print; the link carries
+                            the key (ODD parameter entity: the page highlights the references) and the xml:id of
+                            the reference as hash (pb-view scrolls to it)</desc>
+                        <param name="content" value="let $r := . return normalize-space(string-join($r//text()[empty(ancestor::note intersect $r//note)], ''))"/>
+                        <param name="before" value="let $r := ., $b := head((ancestor::*[self::p or self::head or self::note or self::item or self::l or self::cell or self::quote or self::ab][1], ..)), $t := replace(replace(string-join($b//text()[. &lt;&lt; $r][empty(ancestor::note intersect $b//note)], '') || (if (matches(string($r), '^\s')) then ' ' else ''), '\s+', ' '), '^ (.)', '$1') return if (string-length($t) gt 90) then '… ' || replace(substring($t, string-length($t) - 89), '^\S*\s', '') else $t"/>
+                        <param name="after" value="let $r := ., $b := head((ancestor::*[self::p or self::head or self::note or self::item or self::l or self::cell or self::quote or self::ab][1], ..)), $t := replace(replace((if (matches(string($r), '\s$')) then ' ' else '') || string-join($b//text()[. &gt;&gt; $r][empty(ancestor::* intersect $r)][empty(ancestor::note intersect $b//note)], ''), '\s+', ' '), '(.) $', '$1') return if (string-length($t) gt 90) then replace(substring($t, 1, 90), '\s\S*$', '') || ' …' else $t"/>
+                        <param name="page" value="'[' || string(preceding::pb[1]/@n) || ']'"/>
+                        <param name="uri" value="let $pb := preceding::pb[1] return $parameters?context-path || '/' || substring-after(document-uri(root(.)), '/data/') || '?root=' || util:node-id(head(($pb, ancestor::div[last()], ancestor::text))) || '&amp;amp;view=page&amp;amp;entity=' || encode-for-uri(head((@key, @ref))) || '#' || head((@xml:id, 'ref-' || util:node-id(.)))"/>
+                        <pb:template xmlns="" xml:space="preserve"><li class="mention"><a class="mention-page" href="[[uri]]">[[page]]</a> <span class="mention-text">[[before]]<mark>[[content]]</mark>[[after]]</span></li></pb:template>
+                    </model>
+                    <model predicate="$parameters?display='browse' or $parameters?mode=('breadcrumb', 'toc', 'title', 'register-overview')" behaviour="inline"/>
+                    <model predicate="$parameters?mode='register'" behaviour="pass-through">
+                        <desc>Register sidebar</desc>
+                        <param name="content" value="node()"/>
+                        <param name="alternate" value="../note"/>
+                        <param name="uri" value="$parameters?context-path || '/places/' || ../@xml:id"/>
+                        <pb:template xmlns="" xml:space="preserve"><a href="[[uri]]" class="placeName context"><pb-popover><span slot="default">[[content]]</span><template slot="alternate">[[alternate]]</template></pb-popover></a></pb:template>
+                    </model>
+                    <model predicate="@type='variant' and $parameters?mode = 'register-details'" behaviour="listItem" cssClass="name variant">
+                        <desc>Register page: item of the list of variant names</desc>
+                    </model>
+                    <model predicate="@type='variant'" behaviour="inline" cssClass="name variant"/>
+                    <model predicate="parent::place or ancestor::correspContext" behaviour="inline"/>
+                    <model predicate="@key or @ref" behaviour="pass-through">
+                        <desc>Reference in the text: popover with the register entry shown on hover (pb-popover
+                            without persistent, which would open it only on click, and the click follows the link), link to its page; class
+                            entity-highlight when its key is the ODD parameter entity (link from a register page). The entry is
+                            loaded when the popover is shown (remote: api/entity-popup, bm:entity-popup in modules/balbin-api.xql),
+                            not embedded in every reference (rendering time and size of a chapter)</desc>
+                        <param name="content" value="node()"/>
+                        <param name="key" value="encode-for-uri(head((@key, @ref)))"/>
+                        <param name="uri" value="let $entry := head((let $key := head((@key, @ref)) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key))) return if ($entry) then $parameters?context-path || '/' || (if ($entry/self::org) then 'organizations' else if ($entry/self::person) then 'people' else if ($entry/self::personGrp) then 'noble-houses' else 'places') || '/' || $entry/@xml:id else ()"/>
+                        <param name="highlight" value="if (head((@key, @ref)) = $parameters?entity) then ' entity-highlight' else ''"/>
+                        <param name="id" value="head((@xml:id, 'ref-' || util:node-id(.)))"/>
+                        <pb:template xmlns="" xml:space="preserve"><a href="[[uri]]" id="[[id]]" class="entity tei-placeName[[highlight]]"><pb-popover remote="api/entity-popup/[[key]]"><span slot="default">[[content]]</span><template slot="alternate"><div class="entity-popup entity-popup-loading"><pb-i18n key="dialogs.loading">Loading…</pb-i18n></div></template></pb-popover></a></pb:template>
+                    </model>
+                    <model behaviour="inline"/>
+                </elementSpec>
+
+                <elementSpec ident="orgName" mode="change">
+                    <model output="fo" behaviour="inline"/>
+                    <model output="print" predicate="@key" behaviour="pass-through">
+                        <desc>Print: anchor of the reference; the index at the end (model of TEI) links
+                            here and paged media fills in the page (target-counter)</desc>
+                        <param name="content" value="node()"/>
+                        <param name="id" value="'ref-' || util:node-id(.)"/>
+                        <pb:template xmlns="" xml:space="preserve"><span id="[[id]]" class="entity">[[content]]</span></pb:template>
+                    </model>
+                    <model output="print" behaviour="inline"/>
+                    <model output="docx" behaviour="inline"/>
+                    <model predicate="$parameters?mode = 'register-details' and ancestor::text" behaviour="pass-through">
+                        <desc>Register page: the reference as a snippet of its paragraph (KWIC; notes inside the
+                            paragraph left out) with a link to its page of the original print; the link carries
+                            the key (ODD parameter entity: the page highlights the references) and the xml:id of
+                            the reference as hash (pb-view scrolls to it)</desc>
+                        <param name="content" value="let $r := . return normalize-space(string-join($r//text()[empty(ancestor::note intersect $r//note)], ''))"/>
+                        <param name="before" value="let $r := ., $b := head((ancestor::*[self::p or self::head or self::note or self::item or self::l or self::cell or self::quote or self::ab][1], ..)), $t := replace(replace(string-join($b//text()[. &lt;&lt; $r][empty(ancestor::note intersect $b//note)], '') || (if (matches(string($r), '^\s')) then ' ' else ''), '\s+', ' '), '^ (.)', '$1') return if (string-length($t) gt 90) then '… ' || replace(substring($t, string-length($t) - 89), '^\S*\s', '') else $t"/>
+                        <param name="after" value="let $r := ., $b := head((ancestor::*[self::p or self::head or self::note or self::item or self::l or self::cell or self::quote or self::ab][1], ..)), $t := replace(replace((if (matches(string($r), '\s$')) then ' ' else '') || string-join($b//text()[. &gt;&gt; $r][empty(ancestor::* intersect $r)][empty(ancestor::note intersect $b//note)], ''), '\s+', ' '), '(.) $', '$1') return if (string-length($t) gt 90) then replace(substring($t, 1, 90), '\s\S*$', '') || ' …' else $t"/>
+                        <param name="page" value="'[' || string(preceding::pb[1]/@n) || ']'"/>
+                        <param name="uri" value="let $pb := preceding::pb[1] return $parameters?context-path || '/' || substring-after(document-uri(root(.)), '/data/') || '?root=' || util:node-id(head(($pb, ancestor::div[last()], ancestor::text))) || '&amp;amp;view=page&amp;amp;entity=' || encode-for-uri(head((@key, @ref))) || '#' || head((@xml:id, 'ref-' || util:node-id(.)))"/>
+                        <pb:template xmlns="" xml:space="preserve"><li class="mention"><a class="mention-page" href="[[uri]]">[[page]]</a> <span class="mention-text">[[before]]<mark>[[content]]</mark>[[after]]</span></li></pb:template>
+                    </model>
+                    <model predicate="$parameters?display='browse' or $parameters?mode=('breadcrumb', 'toc', 'title', 'register-overview')" behaviour="inline"/>
+                    <model predicate="$parameters?mode='register'" behaviour="pass-through">
+                        <desc>Register sidebar</desc>
+                        <param name="content" value="node()"/>
+                        <param name="alternate" value="../note"/>
+                        <param name="uri" value="$parameters?context-path || '/organizations/' || ../@xml:id"/>
+                        <pb:template xmlns="" xml:space="preserve"><a href="[[uri]]" class="orgName context"><pb-popover><span slot="default">[[content]]</span><template slot="alternate">[[alternate]]</template></pb-popover></a></pb:template>
+                    </model>
+                    <model predicate="@type='variant' and $parameters?mode = 'register-details'" behaviour="listItem" cssClass="name variant">
+                        <desc>Register page: item of the list of variant names</desc>
+                    </model>
+                    <model predicate="@type='variant'" behaviour="inline" cssClass="name variant"/>
+                    <model predicate="parent::org or ancestor::correspContext" behaviour="inline"/>
+                    <model predicate="@key or @ref" behaviour="pass-through">
+                        <desc>Reference in the text: popover with the register entry shown on hover (pb-popover
+                            without persistent, which would open it only on click, and the click follows the link), link to its page; class
+                            entity-highlight when its key is the ODD parameter entity (link from a register page). The entry is
+                            loaded when the popover is shown (remote: api/entity-popup, bm:entity-popup in modules/balbin-api.xql),
+                            not embedded in every reference (rendering time and size of a chapter)</desc>
+                        <param name="content" value="node()"/>
+                        <param name="key" value="encode-for-uri(head((@key, @ref)))"/>
+                        <param name="uri" value="let $entry := head((let $key := head((@key, @ref)) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key))) return if ($entry) then $parameters?context-path || '/' || (if ($entry/self::place) then 'places' else if ($entry/self::person) then 'people' else if ($entry/self::personGrp) then 'noble-houses' else 'organizations') || '/' || $entry/@xml:id else ()"/>
+                        <param name="highlight" value="if (head((@key, @ref)) = $parameters?entity) then ' entity-highlight' else ''"/>
+                        <param name="id" value="head((@xml:id, 'ref-' || util:node-id(.)))"/>
+                        <pb:template xmlns="" xml:space="preserve"><a href="[[uri]]" id="[[id]]" class="entity tei-orgName[[highlight]]"><pb-popover remote="api/entity-popup/[[key]]"><span slot="default">[[content]]</span><template slot="alternate"><div class="entity-popup entity-popup-loading"><pb-i18n key="dialogs.loading">Loading…</pb-i18n></div></template></pb-popover></a></pb:template>
+                    </model>
+                    <model behaviour="inline"/>
+                </elementSpec>
+
+                <!-- person, place: models of teipublisher.odd repeated (mode="change"), the models of
+                     mode register-details of its default sequences replaced by the own sequence -->
+                <elementSpec ident="person" mode="change">
+                    <model predicate="parent::listPerson and $parameters?mode='register-overview'" behaviour="pass-through">
+            <desc>Register entry overview in list</desc>
+            <param name="id" value="@xml:id"/>
+            <param name="label" value="head((persName[@type='header'], persName[@type='main'], persName))"/>
+            <param name="description" value="note[@type='bio']"/>
+            <pb:template xmlns="" xml:space="preserve"><div>
+<header>
+    <a href="people/[[ id ]]">[[ label ]]</a>
+</header>
+[[ description ]]
+</div></pb:template>
+        </model>
+                    <model predicate="parent::listPerson and $parameters?mode='register'" behaviour="listItem">
+            <desc>Register sidebar</desc>
+            <param name="content" value="head((persName[@type='header'], persName[@type=('main', 'full')]))"/>
+        </model>
+                    <modelSequence output="epub" predicate="parent::listPerson">
+            <desc>EPUB: a register entry only ever appears as a footnote's content
+                (see persName's "alternate" model below). A first-level heading
+                here would read as a spurious chapter opening to a reading
+                system's heading-based navigation, so the name is a plain
+                paragraph instead of the register page's own heading; the
+                mode='register-details'-only fields (dates, images, occupation,
+                document list) belong to that standalone page, not the footnote.</desc>
+            <model behaviour="paragraph" cssClass="fn-title">
+                <desc>Name, without the register page's own heading level</desc>
+                <param name="content" value="head((persName[@type='header'], (persName[@type!='variant'])[1]))"/>
+            </model>
+            <model behaviour="pass-through">
+                <desc>Short bio note</desc>
+                <param name="content" value="note[@type='bio']"/>
+            </model>
+            <model behaviour="list" cssClass="links">
+                <desc>Links to wikidata, wikipedia etc.</desc>
+                <param name="content" value="ptr"/>
+            </model>
+        </modelSequence>
+                    <modelSequence predicate="$parameters?mode='register-details'">
+                        <desc>Register page of an entry: the same order and layout for persons, noble houses,
+                            places and organizations (this sequence is repeated in the four elementSpecs):
+                            name, description, labelled fields (variant names, birth, death, coordinates,
+                            remarks, literature, authorities, links), references in the text as snippets.
+                            Styles: resources/css/balbin.css (.entity-field, .entity-mentions).</desc>
+                        <model behaviour="heading" cssClass="entity-name">
+                            <param name="content" value="head(((persName, placeName, orgName)[@type = 'header'], (persName, placeName, orgName)[@type = 'main'], persName, placeName, orgName))"/>
+                        </model>
+                        <model predicate="note[@type = 'bio' or not(@type)][normalize-space()]" behaviour="pass-through">
+                            <desc>Description: the bio note (persons, noble houses), otherwise the untyped note (places,
+                                organizations; also the note of NKČR-AUT with paragraphs, whose p are unwrapped:
+                                the template is a p); a note holding only links (noble houses) is left out</desc>
+                            <param name="content" value="head((note[@type = 'bio'][normalize-space()], note[not(@type)][normalize-space()])) ! (if (p) then p/node() else node())"/>
+                            <pb:template xmlns="" xml:space="preserve"><p class="entity-description">[[content]]</p></pb:template>
+                        </model>
+                        <model predicate="*[@type = 'variant']" behaviour="pass-through">
+                            <param name="content" value="*[@type = 'variant']"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-variants"><div class="entity-label"><pb-i18n key="balbin.entity.variants">Variant names</pb-i18n></div><div class="entity-value"><ul class="variants">[[content]]</ul></div></div></pb:template>
+                        </model>
+                        <model predicate="normalize-space(birth/date[1])" behaviour="pass-through">
+                            <param name="content" value="let $f := function($d as xs:string) as xs:string { let $neg := starts-with($d, '-'), $p := tokenize(substring($d, if ($neg) then 2 else 1), '-') ! replace(., '^0+(\d)', '$1') return string-join((reverse(subsequence($p, 2)), $p[1]), '. ') || (if ($neg) then ' př. n. l.' else '') } return $f(normalize-space(birth/date[1]))"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-birth"><div class="entity-label"><pb-i18n key="balbin.entity.birth">Birth</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="normalize-space(death/date[1])" behaviour="pass-through">
+                            <param name="content" value="let $f := function($d as xs:string) as xs:string { let $neg := starts-with($d, '-'), $p := tokenize(substring($d, if ($neg) then 2 else 1), '-') ! replace(., '^0+(\d)', '$1') return string-join((reverse(subsequence($p, 2)), $p[1]), '. ') || (if ($neg) then ' př. n. l.' else '') } return $f(normalize-space(death/date[1]))"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-death"><div class="entity-label"><pb-i18n key="balbin.entity.death">Death</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="location/geo[normalize-space()]" behaviour="pass-through">
+                            <param name="latitude" value="tokenize(normalize-space(location/geo), '[\s,;]+')[1]"/>
+                            <param name="longitude" value="tokenize(normalize-space(location/geo), '[\s,;]+')[2]"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-coordinates"><div class="entity-label"><pb-i18n key="balbin.entity.coordinates">Coordinates</pb-i18n></div><div class="entity-value"><a href="https://www.openstreetmap.org/?mlat=[[latitude]]&amp;mlon=[[longitude]]#map=12/[[latitude]]/[[longitude]]" target="_blank">[[latitude]], [[longitude]]</a></div></div></pb:template>
+                        </model>
+                        <model predicate="note[@type = 'remark']" behaviour="pass-through">
+                            <param name="content" value="note[@type = 'remark']/node()"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-remark"><div class="entity-label"><pb-i18n key="balbin.entity.remark">Remark</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="note[@type = 'literature']" behaviour="pass-through">
+                            <param name="content" value="note[@type = 'literature']/node()"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-literature"><div class="entity-label"><pb-i18n key="balbin.entity.literature">Literature</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="note[@type = 'authorities']" behaviour="pass-through">
+                            <param name="content" value="note[@type = 'authorities']/node()"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-authorities"><div class="entity-label"><pb-i18n key="balbin.entity.authorities">Authorities</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate=".//ptr[@target]" behaviour="pass-through">
+                            <desc>Links to Wikidata, Wikipedia etc. (also inside a note: noble houses); items: model of ptr</desc>
+                            <param name="content" value=".//ptr[@target]"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-links"><div class="entity-label"><pb-i18n key="balbin.entity.links">Links</pb-i18n></div><div class="entity-value"><ul class="links">[[content]]</ul></div></div></pb:template>
+                        </model>
+                        <model behaviour="pass-through">
+                            <desc>References in the text: number and, per document (model of TEI), the snippets
+                                (model of persName, placeName, orgName in mode register-details)</desc>
+                            <param name="count" value="count(let $id := @xml:id, $data := collection(replace(document-uri(root(.)), '^(.*?/data)/.*$', '$1')) return $data//text//*[@key = $id] | $data//text//*[@ref = $id])"/>
+                            <param name="content" value="(let $id := @xml:id, $data := collection(replace(document-uri(root(.)), '^(.*?/data)/.*$', '$1')) return $data//text//*[@key = $id] | $data//text//*[@ref = $id])/ancestor::TEI"/>
+                            <pb:template xmlns="" xml:space="preserve"><section class="entity-mentions"><h2><pb-i18n key="balbin.entity.mentions">References in the text</pb-i18n> <span class="mentions-count">([[count]])</span></h2>[[content]]</section></pb:template>
+                        </model>
+                    </modelSequence>
+                    <modelSequence predicate="parent::listPerson">
+            <desc>Popover in the text</desc>
+            <model behaviour="heading">
+                <desc>Heading with full name and dates</desc>
+                <param name="content" value="head((persName[@type='header'], (persName[@type!='variant'])[1]))"/>
+            </model>
+            <model behaviour="pass-through">
+                <desc>Short bio note</desc>
+                <param name="content" value="note[@type='bio']"/>
+            </model>
+            <model behaviour="list">
+                <desc>Links to wikidata, wikipedia etc.</desc>
+                <param name="content" value="ptr"/>
+            </model>
+        </modelSequence>
+                </elementSpec>
+
+                <elementSpec ident="place" mode="change">
+                    <model predicate="$parameters?mode='register-overview'" behaviour="pass-through">
+            <desc>Register entry overview in list</desc>
+            <param name="id" value="@xml:id"/>
+            <param name="label" value="string(head((placeName[@type='header'], placeName[@type='main'], placeName)))"/>
+            <param name="longitude" value="tokenize(location/geo, '[\s,;]+')[2]"/>
+            <param name="latitude" value="tokenize(location/geo, '[\s,;]+')[1]"/>
+            <param name="zoom" value="if (@type != 'approximate') then 12 else 9"/>
+            <param name="description" value="note"/>
+            <pb:template xmlns="" xml:space="preserve"><div>
+<header>
+    <a href="places/[[id]]">
+        [[ label ]]
+    </a>
+    <pb-geolocation latitude="[[ latitude ]]" longitude="[[ longitude ]]" label="[[ label ]]" emit="map" event="click" zoom="[[ zoom ]]">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-map" viewBox="0 0 16 16">
+        <path fill-rule="evenodd" d="M15.817.113A.5.5 0 0 1 16 .5v14a.5.5 0 0 1-.402.49l-5 1a.5.5 0 0 1-.196 0L5.5 15.01l-4.902.98A.5.5 0 0 1 0 15.5v-14a.5.5 0 0 1 .402-.49l5-1a.5.5 0 0 1 .196 0L10.5.99l4.902-.98a.5.5 0 0 1 .415.103M10 1.91l-4-.8v12.98l4 .8zm1 12.98 4-.8V1.11l-4 .8zm-6-.8V1.11l-4 .8v12.98z"/>
+      </svg>
+    </pb-geolocation>
+</header>
+[[ description ]]
+</div></pb:template>
+        </model>
+                    <model predicate="$parameters?mode='register'" behaviour="listItem">
+            <desc>Register sidebar: add pb-geolocation, which emits to channel 'map' to avoid interference with other pb-view </desc>
+            <param name="content" value="head((placeName[@type='header'], placeName[@type='main']))"/>
+            <param name="longitude" value="tokenize(location/geo, '[\s,;]+')[2]"/>
+            <param name="latitude" value="tokenize(location/geo, '[\s,;]+')[1]"/>
+            <param name="label" value="head((placeName[@type='header'], placeName[@type='main']))/node()"/>
+            <pb:template xmlns="" xml:space="preserve"><pb-geolocation event="mouseover" longitude="[[longitude]]" latitude="[[latitude]]" label="[[label]]" auto="auto" wait-for="pb-leaflet-map" zoom="11" emit="map">[[content]]</pb-geolocation></pb:template>
+        </model>
+                    <modelSequence output="epub">
+            <desc>EPUB: a register entry only ever appears as a footnote's content
+                (see placeName's "alternate" model below). A first-level heading
+                here would read as a spurious chapter opening to a reading
+                system's heading-based navigation, so the name is a plain
+                paragraph instead — and the map link (pb-geolocation) has
+                nothing to click through to outside the web app, so it is
+                dropped in favour of plain text.</desc>
+            <model behaviour="paragraph" cssClass="fn-title">
+                <param name="content" value="head((placeName[@type='header'], placeName[@type='main']))"/>
+                <param name="location" value="string-join((country, region), ', ')"/>
+                <pb:template xmlns="" xml:space="preserve">[[content]] <small>[[location]]</small></pb:template>
+            </model>
+            <model behaviour="pass-through">
+                <desc>Additional notes</desc>
+                <param name="content" value="note"/>
+            </model>
+            <model behaviour="list" cssClass="links">
+                <desc>Links to wikidata, wikipedia etc.</desc>
+                <param name="content" value="ptr"/>
+            </model>
+        </modelSequence>
+                    <modelSequence predicate="$parameters?mode='register-details'">
+                        <desc>Register page of an entry: the same order and layout for persons, noble houses,
+                            places and organizations (this sequence is repeated in the four elementSpecs):
+                            name, description, labelled fields (variant names, birth, death, coordinates,
+                            remarks, literature, authorities, links), references in the text as snippets.
+                            Styles: resources/css/balbin.css (.entity-field, .entity-mentions).</desc>
+                        <model behaviour="heading" cssClass="entity-name">
+                            <desc>Name; a click centres the map of the page on the place</desc>
+                            <param name="longitude" value="tokenize(normalize-space(location/geo), '[\s,;]+')[2]"/>
+                            <param name="latitude" value="tokenize(normalize-space(location/geo), '[\s,;]+')[1]"/>
+                            <param name="label" value="head((placeName[@type = 'header'], placeName[@type = 'main'], placeName))/node()"/>
+                            <param name="content" value="head((placeName[@type = 'header'], placeName[@type = 'main'], placeName))"/>
+                            <pb:template xmlns="" xml:space="preserve"><pb-geolocation event="click" longitude="[[longitude]]" latitude="[[latitude]]" label="[[label]]" auto="auto" wait-for="#map" subscribe="map" emit="map" zoom="11">[[content]]</pb-geolocation></pb:template>
+                        </model>
+                        <model predicate="note[@type = 'bio' or not(@type)][normalize-space()]" behaviour="pass-through">
+                            <desc>Description: the bio note (persons, noble houses), otherwise the untyped note (places,
+                                organizations; also the note of NKČR-AUT with paragraphs, whose p are unwrapped:
+                                the template is a p); a note holding only links (noble houses) is left out</desc>
+                            <param name="content" value="head((note[@type = 'bio'][normalize-space()], note[not(@type)][normalize-space()])) ! (if (p) then p/node() else node())"/>
+                            <pb:template xmlns="" xml:space="preserve"><p class="entity-description">[[content]]</p></pb:template>
+                        </model>
+                        <model predicate="*[@type = 'variant']" behaviour="pass-through">
+                            <param name="content" value="*[@type = 'variant']"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-variants"><div class="entity-label"><pb-i18n key="balbin.entity.variants">Variant names</pb-i18n></div><div class="entity-value"><ul class="variants">[[content]]</ul></div></div></pb:template>
+                        </model>
+                        <model predicate="normalize-space(birth/date[1])" behaviour="pass-through">
+                            <param name="content" value="let $f := function($d as xs:string) as xs:string { let $neg := starts-with($d, '-'), $p := tokenize(substring($d, if ($neg) then 2 else 1), '-') ! replace(., '^0+(\d)', '$1') return string-join((reverse(subsequence($p, 2)), $p[1]), '. ') || (if ($neg) then ' př. n. l.' else '') } return $f(normalize-space(birth/date[1]))"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-birth"><div class="entity-label"><pb-i18n key="balbin.entity.birth">Birth</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="normalize-space(death/date[1])" behaviour="pass-through">
+                            <param name="content" value="let $f := function($d as xs:string) as xs:string { let $neg := starts-with($d, '-'), $p := tokenize(substring($d, if ($neg) then 2 else 1), '-') ! replace(., '^0+(\d)', '$1') return string-join((reverse(subsequence($p, 2)), $p[1]), '. ') || (if ($neg) then ' př. n. l.' else '') } return $f(normalize-space(death/date[1]))"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-death"><div class="entity-label"><pb-i18n key="balbin.entity.death">Death</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="location/geo[normalize-space()]" behaviour="pass-through">
+                            <param name="latitude" value="tokenize(normalize-space(location/geo), '[\s,;]+')[1]"/>
+                            <param name="longitude" value="tokenize(normalize-space(location/geo), '[\s,;]+')[2]"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-coordinates"><div class="entity-label"><pb-i18n key="balbin.entity.coordinates">Coordinates</pb-i18n></div><div class="entity-value"><a href="https://www.openstreetmap.org/?mlat=[[latitude]]&amp;mlon=[[longitude]]#map=12/[[latitude]]/[[longitude]]" target="_blank">[[latitude]], [[longitude]]</a></div></div></pb:template>
+                        </model>
+                        <model predicate="note[@type = 'remark']" behaviour="pass-through">
+                            <param name="content" value="note[@type = 'remark']/node()"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-remark"><div class="entity-label"><pb-i18n key="balbin.entity.remark">Remark</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="note[@type = 'literature']" behaviour="pass-through">
+                            <param name="content" value="note[@type = 'literature']/node()"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-literature"><div class="entity-label"><pb-i18n key="balbin.entity.literature">Literature</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="note[@type = 'authorities']" behaviour="pass-through">
+                            <param name="content" value="note[@type = 'authorities']/node()"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-authorities"><div class="entity-label"><pb-i18n key="balbin.entity.authorities">Authorities</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate=".//ptr[@target]" behaviour="pass-through">
+                            <desc>Links to Wikidata, Wikipedia etc. (also inside a note: noble houses); items: model of ptr</desc>
+                            <param name="content" value=".//ptr[@target]"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-links"><div class="entity-label"><pb-i18n key="balbin.entity.links">Links</pb-i18n></div><div class="entity-value"><ul class="links">[[content]]</ul></div></div></pb:template>
+                        </model>
+                        <model behaviour="pass-through">
+                            <desc>References in the text: number and, per document (model of TEI), the snippets
+                                (model of persName, placeName, orgName in mode register-details)</desc>
+                            <param name="count" value="count(let $id := @xml:id, $data := collection(replace(document-uri(root(.)), '^(.*?/data)/.*$', '$1')) return $data//text//*[@key = $id] | $data//text//*[@ref = $id])"/>
+                            <param name="content" value="(let $id := @xml:id, $data := collection(replace(document-uri(root(.)), '^(.*?/data)/.*$', '$1')) return $data//text//*[@key = $id] | $data//text//*[@ref = $id])/ancestor::TEI"/>
+                            <pb:template xmlns="" xml:space="preserve"><section class="entity-mentions"><h2><pb-i18n key="balbin.entity.mentions">References in the text</pb-i18n> <span class="mentions-count">([[count]])</span></h2>[[content]]</section></pb:template>
+                        </model>
+                    </modelSequence>
+                    <modelSequence>
+            <desc>Popover in the text</desc>
+            <model behaviour="heading">
+                <param name="longitude" value="tokenize(location/geo, '[\s,;]+')[2]"/>
+                <param name="latitude" value="tokenize(location/geo, '[\s,;]+')[1]"/>
+                <param name="label" value="head((placeName[@type='header'], placeName[@type='main']))/node()"/>
+                <param name="content" value="head((placeName[@type='header'], placeName[@type='main']))"/>
+                <param name="location" value="string-join((country, region), ', ')"/>
+                <pb:template xmlns="" xml:space="preserve"><pb-geolocation event="click" longitude="[[longitude]]" latitude="[[latitude]]" label="[[label]]" auto="auto" wait-for="#map" subscribe="map" emit="map" zoom="11">[[content]] <small>[[location]]</small></pb-geolocation></pb:template>
+            </model>
+            <model behaviour="pass-through">
+                <desc>Additional notes. The note elementSpec already renders a note
+                    inside a register entry as a paragraph, so wrapping it in another
+                    one would nest p in p (invalid XHTML; rejected by epubcheck).</desc>
+                <param name="content" value="note"/>
+            </model>
+            <model behaviour="list" cssClass="links">
+                <desc>Links to wikidata, wikipedia etc.</desc>
+                <param name="content" value="ptr"/>
+            </model>
+        </modelSequence>
+                </elementSpec>
+
+                <elementSpec ident="ptr" mode="change">
+                    <desc>Models of teipublisher.odd repeated; own: list item on the register page</desc>
+                    <model predicate="parent::notatedMusic" behaviour="pass-through">
+                        <desc>Load and display external MEI</desc>
+                        <param name="url" value="@target"/>
+                        <pb:template xmlns="" xml:space="preserve"><pb-mei url="[[url]]" player="player"><pb-option name="appXPath" on="./rdg[contains(@label, 'original')]" off="">Original Clefs</pb-option></pb-mei></pb:template>
+                    </model>
+                    <model predicate="@target and ($parameters?mode = 'register-details' or parent::place or parent::person)" behaviour="listItem">
+                        <desc>List item in the register view and on the register page</desc>
+                        <param name="target" value="@target"/>
+                        <param name="content" value="head((@type, @target))"/>
+                        <pb:template xmlns="" xml:space="preserve"><a href="[[target]]" target="_blank">[[content]]</a></pb:template>
+                    </model>
+                    <model predicate="@target" behaviour="link">
+                        <param name="uri" value="@target"/>
+                        <param name="content" value="if (@type) then @type else ."/>
+                    </model>
+                </elementSpec>
+
+                <!-- register entries not covered by teipublisher.odd: noble houses, organizations -->
+                <elementSpec ident="personGrp" mode="add">
+                    <model predicate="$parameters?mode='register-overview'" behaviour="pass-through">
+                        <desc>Register entry overview in list</desc>
+                        <param name="id" value="@xml:id"/>
+                        <param name="label" value="head((persName[@type='header'], persName[@type='main'], persName))"/>
+                        <param name="description" value="note[@type='bio']"/>
+                        <pb:template xmlns="" xml:space="preserve"><div><header><a href="noble-houses/[[ id ]]">[[ label ]]</a></header>[[ description ]]</div></pb:template>
+                    </model>
+                    <model predicate="$parameters?mode='register'" behaviour="listItem">
+                        <desc>Register sidebar</desc>
+                        <param name="content" value="head((persName[@type='header'], persName[@type='main']))"/>
+                    </model>
+                    <modelSequence predicate="$parameters?mode='register-details'">
+                        <desc>Register page of an entry: the same order and layout for persons, noble houses,
+                            places and organizations (this sequence is repeated in the four elementSpecs):
+                            name, description, labelled fields (variant names, birth, death, coordinates,
+                            remarks, literature, authorities, links), references in the text as snippets.
+                            Styles: resources/css/balbin.css (.entity-field, .entity-mentions).</desc>
+                        <model behaviour="heading" cssClass="entity-name">
+                            <param name="content" value="head(((persName, placeName, orgName)[@type = 'header'], (persName, placeName, orgName)[@type = 'main'], persName, placeName, orgName))"/>
+                        </model>
+                        <model predicate="note[@type = 'bio' or not(@type)][normalize-space()]" behaviour="pass-through">
+                            <desc>Description: the bio note (persons, noble houses), otherwise the untyped note (places,
+                                organizations; also the note of NKČR-AUT with paragraphs, whose p are unwrapped:
+                                the template is a p); a note holding only links (noble houses) is left out</desc>
+                            <param name="content" value="head((note[@type = 'bio'][normalize-space()], note[not(@type)][normalize-space()])) ! (if (p) then p/node() else node())"/>
+                            <pb:template xmlns="" xml:space="preserve"><p class="entity-description">[[content]]</p></pb:template>
+                        </model>
+                        <model predicate="*[@type = 'variant']" behaviour="pass-through">
+                            <param name="content" value="*[@type = 'variant']"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-variants"><div class="entity-label"><pb-i18n key="balbin.entity.variants">Variant names</pb-i18n></div><div class="entity-value"><ul class="variants">[[content]]</ul></div></div></pb:template>
+                        </model>
+                        <model predicate="normalize-space(birth/date[1])" behaviour="pass-through">
+                            <param name="content" value="let $f := function($d as xs:string) as xs:string { let $neg := starts-with($d, '-'), $p := tokenize(substring($d, if ($neg) then 2 else 1), '-') ! replace(., '^0+(\d)', '$1') return string-join((reverse(subsequence($p, 2)), $p[1]), '. ') || (if ($neg) then ' př. n. l.' else '') } return $f(normalize-space(birth/date[1]))"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-birth"><div class="entity-label"><pb-i18n key="balbin.entity.birth">Birth</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="normalize-space(death/date[1])" behaviour="pass-through">
+                            <param name="content" value="let $f := function($d as xs:string) as xs:string { let $neg := starts-with($d, '-'), $p := tokenize(substring($d, if ($neg) then 2 else 1), '-') ! replace(., '^0+(\d)', '$1') return string-join((reverse(subsequence($p, 2)), $p[1]), '. ') || (if ($neg) then ' př. n. l.' else '') } return $f(normalize-space(death/date[1]))"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-death"><div class="entity-label"><pb-i18n key="balbin.entity.death">Death</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="location/geo[normalize-space()]" behaviour="pass-through">
+                            <param name="latitude" value="tokenize(normalize-space(location/geo), '[\s,;]+')[1]"/>
+                            <param name="longitude" value="tokenize(normalize-space(location/geo), '[\s,;]+')[2]"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-coordinates"><div class="entity-label"><pb-i18n key="balbin.entity.coordinates">Coordinates</pb-i18n></div><div class="entity-value"><a href="https://www.openstreetmap.org/?mlat=[[latitude]]&amp;mlon=[[longitude]]#map=12/[[latitude]]/[[longitude]]" target="_blank">[[latitude]], [[longitude]]</a></div></div></pb:template>
+                        </model>
+                        <model predicate="note[@type = 'remark']" behaviour="pass-through">
+                            <param name="content" value="note[@type = 'remark']/node()"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-remark"><div class="entity-label"><pb-i18n key="balbin.entity.remark">Remark</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="note[@type = 'literature']" behaviour="pass-through">
+                            <param name="content" value="note[@type = 'literature']/node()"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-literature"><div class="entity-label"><pb-i18n key="balbin.entity.literature">Literature</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="note[@type = 'authorities']" behaviour="pass-through">
+                            <param name="content" value="note[@type = 'authorities']/node()"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-authorities"><div class="entity-label"><pb-i18n key="balbin.entity.authorities">Authorities</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate=".//ptr[@target]" behaviour="pass-through">
+                            <desc>Links to Wikidata, Wikipedia etc. (also inside a note: noble houses); items: model of ptr</desc>
+                            <param name="content" value=".//ptr[@target]"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-links"><div class="entity-label"><pb-i18n key="balbin.entity.links">Links</pb-i18n></div><div class="entity-value"><ul class="links">[[content]]</ul></div></div></pb:template>
+                        </model>
+                        <model behaviour="pass-through">
+                            <desc>References in the text: number and, per document (model of TEI), the snippets
+                                (model of persName, placeName, orgName in mode register-details)</desc>
+                            <param name="count" value="count(let $id := @xml:id, $data := collection(replace(document-uri(root(.)), '^(.*?/data)/.*$', '$1')) return $data//text//*[@key = $id] | $data//text//*[@ref = $id])"/>
+                            <param name="content" value="(let $id := @xml:id, $data := collection(replace(document-uri(root(.)), '^(.*?/data)/.*$', '$1')) return $data//text//*[@key = $id] | $data//text//*[@ref = $id])/ancestor::TEI"/>
+                            <pb:template xmlns="" xml:space="preserve"><section class="entity-mentions"><h2><pb-i18n key="balbin.entity.mentions">References in the text</pb-i18n> <span class="mentions-count">([[count]])</span></h2>[[content]]</section></pb:template>
+                        </model>
+                    </modelSequence>
+                    <modelSequence>
+                        <desc>Popover in the text</desc>
+                        <model behaviour="heading">
+                            <param name="content" value="head((persName[@type='header'], persName[@type='main'], persName))"/>
+                        </model>
+                        <model behaviour="pass-through">
+                            <param name="content" value="note[@type='bio']"/>
+                        </model>
+                        <model predicate="persName[@type='variant']" behaviour="paragraph" cssClass="variants">
+                            <param name="content" value="persName[@type='variant']"/>
+                        </model>
+                        <model behaviour="list" cssClass="links">
+                            <desc>Links to Wikidata, Wikipedia etc. (in a note)</desc>
+                            <param name="content" value=".//ptr"/>
+                        </model>
+                    </modelSequence>
+                </elementSpec>
+
+                <elementSpec ident="org" mode="add">
+                    <model predicate="$parameters?mode='register-overview'" behaviour="pass-through">
+                        <desc>Register entry overview in list</desc>
+                        <param name="id" value="@xml:id"/>
+                        <param name="label" value="head((orgName[@type='header'], orgName[@type='main'], orgName))"/>
+                        <param name="description" value="note"/>
+                        <pb:template xmlns="" xml:space="preserve"><div><header><a href="organizations/[[ id ]]">[[ label ]]</a></header>[[ description ]]</div></pb:template>
+                    </model>
+                    <model predicate="$parameters?mode='register'" behaviour="listItem">
+                        <desc>Register sidebar</desc>
+                        <param name="content" value="head((orgName[@type='header'], orgName[@type='main']))"/>
+                    </model>
+                    <modelSequence predicate="$parameters?mode='register-details'">
+                        <desc>Register page of an entry: the same order and layout for persons, noble houses,
+                            places and organizations (this sequence is repeated in the four elementSpecs):
+                            name, description, labelled fields (variant names, birth, death, coordinates,
+                            remarks, literature, authorities, links), references in the text as snippets.
+                            Styles: resources/css/balbin.css (.entity-field, .entity-mentions).</desc>
+                        <model behaviour="heading" cssClass="entity-name">
+                            <param name="content" value="head(((persName, placeName, orgName)[@type = 'header'], (persName, placeName, orgName)[@type = 'main'], persName, placeName, orgName))"/>
+                        </model>
+                        <model predicate="note[@type = 'bio' or not(@type)][normalize-space()]" behaviour="pass-through">
+                            <desc>Description: the bio note (persons, noble houses), otherwise the untyped note (places,
+                                organizations; also the note of NKČR-AUT with paragraphs, whose p are unwrapped:
+                                the template is a p); a note holding only links (noble houses) is left out</desc>
+                            <param name="content" value="head((note[@type = 'bio'][normalize-space()], note[not(@type)][normalize-space()])) ! (if (p) then p/node() else node())"/>
+                            <pb:template xmlns="" xml:space="preserve"><p class="entity-description">[[content]]</p></pb:template>
+                        </model>
+                        <model predicate="*[@type = 'variant']" behaviour="pass-through">
+                            <param name="content" value="*[@type = 'variant']"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-variants"><div class="entity-label"><pb-i18n key="balbin.entity.variants">Variant names</pb-i18n></div><div class="entity-value"><ul class="variants">[[content]]</ul></div></div></pb:template>
+                        </model>
+                        <model predicate="normalize-space(birth/date[1])" behaviour="pass-through">
+                            <param name="content" value="let $f := function($d as xs:string) as xs:string { let $neg := starts-with($d, '-'), $p := tokenize(substring($d, if ($neg) then 2 else 1), '-') ! replace(., '^0+(\d)', '$1') return string-join((reverse(subsequence($p, 2)), $p[1]), '. ') || (if ($neg) then ' př. n. l.' else '') } return $f(normalize-space(birth/date[1]))"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-birth"><div class="entity-label"><pb-i18n key="balbin.entity.birth">Birth</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="normalize-space(death/date[1])" behaviour="pass-through">
+                            <param name="content" value="let $f := function($d as xs:string) as xs:string { let $neg := starts-with($d, '-'), $p := tokenize(substring($d, if ($neg) then 2 else 1), '-') ! replace(., '^0+(\d)', '$1') return string-join((reverse(subsequence($p, 2)), $p[1]), '. ') || (if ($neg) then ' př. n. l.' else '') } return $f(normalize-space(death/date[1]))"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-death"><div class="entity-label"><pb-i18n key="balbin.entity.death">Death</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="location/geo[normalize-space()]" behaviour="pass-through">
+                            <param name="latitude" value="tokenize(normalize-space(location/geo), '[\s,;]+')[1]"/>
+                            <param name="longitude" value="tokenize(normalize-space(location/geo), '[\s,;]+')[2]"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-coordinates"><div class="entity-label"><pb-i18n key="balbin.entity.coordinates">Coordinates</pb-i18n></div><div class="entity-value"><a href="https://www.openstreetmap.org/?mlat=[[latitude]]&amp;mlon=[[longitude]]#map=12/[[latitude]]/[[longitude]]" target="_blank">[[latitude]], [[longitude]]</a></div></div></pb:template>
+                        </model>
+                        <model predicate="note[@type = 'remark']" behaviour="pass-through">
+                            <param name="content" value="note[@type = 'remark']/node()"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-remark"><div class="entity-label"><pb-i18n key="balbin.entity.remark">Remark</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="note[@type = 'literature']" behaviour="pass-through">
+                            <param name="content" value="note[@type = 'literature']/node()"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-literature"><div class="entity-label"><pb-i18n key="balbin.entity.literature">Literature</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate="note[@type = 'authorities']" behaviour="pass-through">
+                            <param name="content" value="note[@type = 'authorities']/node()"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-authorities"><div class="entity-label"><pb-i18n key="balbin.entity.authorities">Authorities</pb-i18n></div><div class="entity-value">[[content]]</div></div></pb:template>
+                        </model>
+                        <model predicate=".//ptr[@target]" behaviour="pass-through">
+                            <desc>Links to Wikidata, Wikipedia etc. (also inside a note: noble houses); items: model of ptr</desc>
+                            <param name="content" value=".//ptr[@target]"/>
+                            <pb:template xmlns="" xml:space="preserve"><div class="entity-field entity-links"><div class="entity-label"><pb-i18n key="balbin.entity.links">Links</pb-i18n></div><div class="entity-value"><ul class="links">[[content]]</ul></div></div></pb:template>
+                        </model>
+                        <model behaviour="pass-through">
+                            <desc>References in the text: number and, per document (model of TEI), the snippets
+                                (model of persName, placeName, orgName in mode register-details)</desc>
+                            <param name="count" value="count(let $id := @xml:id, $data := collection(replace(document-uri(root(.)), '^(.*?/data)/.*$', '$1')) return $data//text//*[@key = $id] | $data//text//*[@ref = $id])"/>
+                            <param name="content" value="(let $id := @xml:id, $data := collection(replace(document-uri(root(.)), '^(.*?/data)/.*$', '$1')) return $data//text//*[@key = $id] | $data//text//*[@ref = $id])/ancestor::TEI"/>
+                            <pb:template xmlns="" xml:space="preserve"><section class="entity-mentions"><h2><pb-i18n key="balbin.entity.mentions">References in the text</pb-i18n> <span class="mentions-count">([[count]])</span></h2>[[content]]</section></pb:template>
+                        </model>
+                    </modelSequence>
+                    <modelSequence>
+                        <desc>Popover in the text</desc>
+                        <model behaviour="heading">
+                            <param name="content" value="head((orgName[@type='header'], orgName[@type='main'], orgName))"/>
+                        </model>
+                        <model behaviour="pass-through">
+                            <param name="content" value="note"/>
+                        </model>
+                        <model predicate="orgName[@type='variant']" behaviour="paragraph" cssClass="variants">
+                            <param name="content" value="orgName[@type='variant']"/>
+                        </model>
+                        <model predicate="location/geo[normalize-space()]" behaviour="pass-through">
+                            <param name="latitude" value="tokenize(location/geo, '[\s,;]+')[1]"/>
+                            <param name="longitude" value="tokenize(location/geo, '[\s,;]+')[2]"/>
+                            <pb:template xmlns="" xml:space="preserve"><p class="geo"><a href="https://www.openstreetmap.org/?mlat=[[latitude]]&amp;mlon=[[longitude]]#map=12/[[latitude]]/[[longitude]]" target="_blank">[[latitude]], [[longitude]]</a></p></pb:template>
+                        </model>
+                        <model behaviour="list" cssClass="links">
+                            <desc>Links to Wikidata, Wikipedia etc.</desc>
+                            <param name="content" value="ptr"/>
+                        </model>
+                    </modelSequence>
+                </elementSpec>
+
+                <!-- register sidebar: all four entity types appearing in the visible part -->
+                <elementSpec ident="TEI" mode="change">
+                    <model predicate="$parameters?mode='toc' and $parameters?mode-sub='toc-odd'" behaviour="pass-through">
+                        <param name="content" value="text"/>
+                    </model>
+                    <model predicate="$parameters?mode=('breadcrumb', 'title')" behaviour="pass-through">
+                        <param name="content" value="teiHeader"/>
+                    </model>
+                    <model predicate="$parameters?mode='metadata-panel'" behaviour="pass-through">
+                        <param name="content" value="teiHeader"/>
+                    </model>
+                    <model predicate="$parameters?mode = 'register'" behaviour="pass-through">
+                        <desc>Register sidebar: entries of the references in the fragment (page view: a copy
+                            of the page, root(.); chapter view: the stored division itself, .); one
+                            collapsible list per register with the number of entries in the summary,
+                            rendered open; resources/scripts/balbin.js opens or closes the lists by
+                            the switch in the header of the panel</desc>
+                        <param name="people" value="let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::person], (), function($e) { lower-case(head(($e/persName[@type='sort'], $e/persName))) })"/>
+                        <param name="people-count" value="count(let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::person], (), function($e) { lower-case(head(($e/persName[@type='sort'], $e/persName))) }))"/>
+                        <param name="houses" value="let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::personGrp], (), function($e) { lower-case(head(($e/persName[@type='sort'], $e/persName))) })"/>
+                        <param name="houses-count" value="count(let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::personGrp], (), function($e) { lower-case(head(($e/persName[@type='sort'], $e/persName))) }))"/>
+                        <param name="places" value="let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::place], (), function($e) { lower-case(head(($e/placeName[@type='sort'], $e/placeName))) })"/>
+                        <param name="places-count" value="count(let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::place], (), function($e) { lower-case(head(($e/placeName[@type='sort'], $e/placeName))) }))"/>
+                        <param name="orgs" value="let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::org], (), function($e) { lower-case(head(($e/orgName[@type='sort'], $e/orgName))) })"/>
+                        <param name="orgs-count" value="count(let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::org], (), function($e) { lower-case(head(($e/orgName[@type='sort'], $e/orgName))) }))"/>
+                        <pb:template xmlns="" xml:space="preserve"><div class="register">
+<details class="register-list" open="open"><summary><pb-i18n key="register-details.people">People</pb-i18n><span class="register-count"> ([[people-count]])</span></summary><ul>[[people]]</ul></details>
+<details class="register-list" open="open"><summary><pb-i18n key="balbin.noble-houses">Noble houses</pb-i18n><span class="register-count"> ([[houses-count]])</span></summary><ul>[[houses]]</ul></details>
+<details class="register-list" open="open"><summary><pb-i18n key="register-details.places">Places</pb-i18n><span class="register-count"> ([[places-count]])</span></summary><ul>[[places]]</ul></details>
+<details class="register-list" open="open"><summary><pb-i18n key="balbin.organizations">Organizations</pb-i18n><span class="register-count"> ([[orgs-count]])</span></summary><ul>[[orgs]]</ul></details>
+</div></pb:template>
+                    </model>
+                    <model predicate="$parameters?mode = 'register-details'" behaviour="pass-through">
+                        <desc>Register page ($parameters?root is the entry): the references to the entry in
+                            this document as snippets (model of persName, placeName, orgName). The
+                            lookups of references are a union of two predicates, not "@key = $id or
+                            @ref = $id": only that form uses the range index on @key and @ref of the
+                            data package (1 ms instead of 150 ms, docs/gotchas.md)</desc>
+                        <param name="title" value="string-join((teiHeader/fileDesc/titleStmt/title[@type = 'main'], teiHeader/fileDesc/titleStmt/title[@type = 'sub'][last()]), ', ')"/>
+                        <param name="content" value="let $id := $parameters?root/@xml:id return text//*[@key = $id] | text//*[@ref = $id]"/>
+                        <pb:template xmlns="" xml:space="preserve"><div class="mentions-document"><h3>[[title]]</h3><ol class="mentions">[[content]]</ol></div></pb:template>
+                    </model>
+                    <model output="print" behaviour="document">
+                        <desc>Print: only the header (head of the HTML) and the text; facsimile and
+                            standOff (copies of the registers) are left out</desc>
+                        <param name="content" value="(teiHeader, text)"/>
+                    </model>
+                    <model behaviour="document"/>
+                </elementSpec>
+
+                <elementSpec ident="text" mode="change">
+                    <desc>Models of teipublisher.odd repeated; own: the print model with the indexes</desc>
+                    <model predicate="$parameters?mode='toc'" behaviour="block" cssClass="toc"/>
+                    <model predicate="$parameters?mode='title'" behaviour="text">
+                        <param name="content" value="root($parameters?root)//teiHeader/fileDesc/titleStmt"/>
+                    </model>
+                    <model output="print" behaviour="pass-through">
+                        <desc>Print (A4 book, resources/odd/balbin.css): the text followed by the
+                            indexes of persons, noble houses, places and organizations; one link per
+                            entry and page of the original print to the first reference there
+                            (anchors: models of persName, placeName, orgName for print), the page
+                            number of the print comes from target-counter; links in the order of the pages, separated
+                            by ", "; resources/scripts/balbin-print.js (paged.js handler) removes
+                            links to the same A4 page</desc>
+                        <param name="content" value="node()"/>
+                        <param name="index" value="let $refs := .//*[@key], $registers := collection(replace(document-uri(root(.)), '^(.*?/data)/.*$', '$1') || '/registers'), $by-key := map:merge(for $r in $refs group by $k := string($r/@key) return map:entry($k, $r)), $entries := for $key in map:keys($by-key) return $registers/id($key) for $section in (['person', 'Rejstřík osob'], ['personGrp', 'Rejstřík šlechtických rodů'], ['place', 'Rejstřík míst'], ['org', 'Rejstřík organizací']) let $selected := $entries[local-name() = $section?1] where exists($selected) return element { QName('', 'section') } { attribute class { 'index-section' }, element { QName('', 'h2') } { attribute data-running-head { $section?2 }, $section?2 }, for $e in $selected let $names := $e/*[ends-with(local-name(), 'Name')], $name := normalize-space(head(($names[@type = 'header'], $names[@type = 'main'], $e/*[ends-with(local-name(), 'Name')], head($by-key($e/@xml:id))))) order by normalize-space(head(($names[@type = 'sort'], $name))) collation 'http://www.w3.org/2013/collation/UCA?lang=cs' return element { QName('', 'p') } { attribute class { 'index-entry' }, element { QName('', 'span') } { attribute class { 'index-name' }, $name }, let $links := for $r in $by-key($e/@xml:id) group by $page := string(head(($r/preceding::pb[1]/@n, '0'))) order by count(head($r)/preceding::pb) return element { QName('', 'a') } { attribute class { 'page-ref' }, attribute href { '#ref-' || util:node-id(head($r)) } } for $a at $i in $links return (if ($i = 1) then ' ' else ', ', $a) } }"/>
+                        <param name="script" value="request:get-context-path() || '/apps/' || replace(document-uri(root(.)), '^/db/apps/([^/]+)/.*$', '$1') || '/resources/scripts/balbin-print.js'"/>
+                        <pb:template xmlns="" xml:space="preserve"><body class="print-edition" lang="cs">[[content]]<div class="print-index">[[index]]</div><script src="[[script]]"></script></body></pb:template>
+                    </model>
+                    <model behaviour="body"/>
+                </elementSpec>
+
+                <elementSpec ident="div" mode="change">
+                    <desc>Models of teipublisher.odd repeated; only the register model is own
+                        (the same as for TEI): in the page view the sidebar is produced by div.</desc>
+                    <model predicate="$parameters?mode='toc' and div" behaviour="pass-through">
+                        <param name="content" value="div"/>
+                        <param name="head" value="head"/>
+                        <pb:template xml:space="preserve" xmlns=""><ul><li>
+                            <details><summary>[[head]]</summary><ul>[[content]]</ul></details>
+                        </li></ul></pb:template>
+                    </model>
+                    <model predicate="$parameters?mode='toc'" behaviour="pass-through">
+                        <param name="head" value="head"/>
+                        <pb:template xml:space="preserve" xmlns=""><li>[[head]]</li></pb:template>
+                    </model>
+                    <model predicate="$parameters?mode = 'register' and not(root(.) instance of document-node() or . is (root(.)/descendant-or-self::div)[1])" behaviour="omit">
+                        <desc>Page view: a page spanning several divisions (fragment rooted in body) runs
+                            this model for each of them; only the first one renders the sidebar
+                            (it lists the references of the whole page)</desc>
+                    </model>
+                    <model predicate="$parameters?mode = 'register'" behaviour="pass-through">
+                        <desc>Register sidebar: entries of the references in the fragment (page view: a copy
+                            of the page, root(.); chapter view: the stored division itself, .); one
+                            collapsible list per register with the number of entries in the summary,
+                            rendered open; resources/scripts/balbin.js opens or closes the lists by
+                            the switch in the header of the panel</desc>
+                        <param name="people" value="let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::person], (), function($e) { lower-case(head(($e/persName[@type='sort'], $e/persName))) })"/>
+                        <param name="people-count" value="count(let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::person], (), function($e) { lower-case(head(($e/persName[@type='sort'], $e/persName))) }))"/>
+                        <param name="houses" value="let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::personGrp], (), function($e) { lower-case(head(($e/persName[@type='sort'], $e/persName))) })"/>
+                        <param name="houses-count" value="count(let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::personGrp], (), function($e) { lower-case(head(($e/persName[@type='sort'], $e/persName))) }))"/>
+                        <param name="places" value="let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::place], (), function($e) { lower-case(head(($e/placeName[@type='sort'], $e/placeName))) })"/>
+                        <param name="places-count" value="count(let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::place], (), function($e) { lower-case(head(($e/placeName[@type='sort'], $e/placeName))) }))"/>
+                        <param name="orgs" value="let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::org], (), function($e) { lower-case(head(($e/orgName[@type='sort'], $e/orgName))) })"/>
+                        <param name="orgs-count" value="count(let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::org], (), function($e) { lower-case(head(($e/orgName[@type='sort'], $e/orgName))) }))"/>
+                        <pb:template xmlns="" xml:space="preserve"><div class="register">
+<details class="register-list" open="open"><summary><pb-i18n key="register-details.people">People</pb-i18n><span class="register-count"> ([[people-count]])</span></summary><ul>[[people]]</ul></details>
+<details class="register-list" open="open"><summary><pb-i18n key="balbin.noble-houses">Noble houses</pb-i18n><span class="register-count"> ([[houses-count]])</span></summary><ul>[[houses]]</ul></details>
+<details class="register-list" open="open"><summary><pb-i18n key="register-details.places">Places</pb-i18n><span class="register-count"> ([[places-count]])</span></summary><ul>[[places]]</ul></details>
+<details class="register-list" open="open"><summary><pb-i18n key="balbin.organizations">Organizations</pb-i18n><span class="register-count"> ([[orgs-count]])</span></summary><ul>[[orgs]]</ul></details>
+</div></pb:template>
+                    </model>
+                    <model predicate="$parameters?mode='title'" behaviour="inline">
+                        <param name="content" value="root($parameters?root)//teiHeader/fileDesc/titleStmt"/>
+                    </model>
+                    <model output="web" predicate="$parameters?view = 'div' and . is $parameters?root" behaviour="section">
+                        <desc>Chapter view (view=div, the chapter is the root): a chapter starting in the
+                            middle of a page gets the page break before it first (page number and
+                            facsimile of the page where the chapter starts); not when a page break
+                            inside the chapter comes before any text (chapters II, V)</desc>
+                        <param name="content" value="(let $pb := descendant::pb[1] return if ($pb and empty(descendant::text()[normalize-space()][. &lt;&lt; $pb])) then () else preceding::pb[1], node())"/>
+                    </model>
+                    <model predicate="parent::body or parent::front or parent::back" behaviour="section"/>
+                    <model behaviour="block"/>
+                </elementSpec>
+
+                <elementSpec ident="p" mode="change">
+                    <desc>Models of teipublisher.odd repeated; own: the register sidebar of a page lying
+                        wholly inside one paragraph</desc>
+                    <model output="print" predicate="ancestor::note" behaviour="inline"/>
+                    <model output="docx" predicate="../*[1] is ." behaviour="inline"/>
+                    <model predicate="$parameters?mode = 'register' and empty(ancestor::div) and empty(root(.)//div) and . is (root(.)/descendant-or-self::p)[1]" behaviour="pass-through">
+                        <desc>Register sidebar, page view: when the text of a page lies inside one paragraph
+                            (page break in the paragraph before and after it, e.g. page 118), the fragment
+                            of the page is rooted in the paragraph, so neither div nor TEI renders the
+                            sidebar (the text of the page was shown instead); the same lists as the
+                            model of div</desc>
+                        <param name="people" value="let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::person], (), function($e) { lower-case(head(($e/persName[@type='sort'], $e/persName))) })"/>
+                        <param name="people-count" value="count(let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::person], (), function($e) { lower-case(head(($e/persName[@type='sort'], $e/persName))) }))"/>
+                        <param name="houses" value="let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::personGrp], (), function($e) { lower-case(head(($e/persName[@type='sort'], $e/persName))) })"/>
+                        <param name="houses-count" value="count(let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::personGrp], (), function($e) { lower-case(head(($e/persName[@type='sort'], $e/persName))) }))"/>
+                        <param name="places" value="let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::place], (), function($e) { lower-case(head(($e/placeName[@type='sort'], $e/placeName))) })"/>
+                        <param name="places-count" value="count(let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::place], (), function($e) { lower-case(head(($e/placeName[@type='sort'], $e/placeName))) }))"/>
+                        <param name="orgs" value="let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::org], (), function($e) { lower-case(head(($e/orgName[@type='sort'], $e/orgName))) })"/>
+                        <param name="orgs-count" value="count(let $entries := for $key in distinct-values((if (root(.) instance of document-node()) then . else root(.))//*[@key]/@key) return collection((replace(document-uri(root($parameters?root)), '^(.*?/data)/.*$', '$1') || '/registers'))/id($key) return sort($entries[self::org], (), function($e) { lower-case(head(($e/orgName[@type='sort'], $e/orgName))) }))"/>
+                        <pb:template xmlns="" xml:space="preserve"><div class="register">
+<details class="register-list" open="open"><summary><pb-i18n key="register-details.people">People</pb-i18n><span class="register-count"> ([[people-count]])</span></summary><ul>[[people]]</ul></details>
+<details class="register-list" open="open"><summary><pb-i18n key="balbin.noble-houses">Noble houses</pb-i18n><span class="register-count"> ([[houses-count]])</span></summary><ul>[[houses]]</ul></details>
+<details class="register-list" open="open"><summary><pb-i18n key="register-details.places">Places</pb-i18n><span class="register-count"> ([[places-count]])</span></summary><ul>[[places]]</ul></details>
+<details class="register-list" open="open"><summary><pb-i18n key="balbin.organizations">Organizations</pb-i18n><span class="register-count"> ([[orgs-count]])</span></summary><ul>[[orgs]]</ul></details>
+</div></pb:template>
+                    </model>
+                    <model predicate="$parameters?mode = 'register'" behaviour="omit"/>
+                    <model behaviour="paragraph" useSourceRendition="true"/>
+                </elementSpec>
+
+                <!-- typography of the translation -->
+                <elementSpec ident="head" mode="change">
+                    <desc>Models of teipublisher.odd repeated; own: the heading of a chapter in the
+                        print carries its text (without notes and page breaks) for the running
+                        head (data-running-head, string-set in resources/odd/balbin.css)</desc>
+                    <model predicate="$parameters?mode='register'" behaviour="omit">
+                        <desc>Register sidebar of the page view: the heading of the book stands in body
+                            outside the chapters, so the fragment of page 1 (rooted in body) would print
+                            it above the lists; the lists come from the div</desc>
+                    </model>
+                    <model predicate="$parameters?mode='toc' and $parameters?mode-sub='toc-odd'" behaviour="pass-through">
+                        <param name="id" value="parent::div/@xml:id"/>
+                        <param name="hash" value="parent::div/@xml:id"/>
+                        <param name="node-id" value="util:node-id(.)"/>
+                        <pb:template xml:space="preserve">
+                            <pb-link xmlns="" xml-id="[[id]]" hash="[[hash]]" node-id="[[node-id]]" emit="transcription" subscribe="transcription">[[content]]</pb-link>
+                        </pb:template>
+                    </model>
+                    <model predicate="$parameters?display='browse' or $parameters?mode='toc'" behaviour="inline">
+                        <desc>For browse view and table of contents, just output inline text</desc>
+                    </model>
+                    <model predicate="parent::figure" behaviour="block" cssClass="figure-head"/>
+                    <model predicate="parent::table" behaviour="block" cssClass="table-head"/>
+                    <model predicate="parent::lg" behaviour="block" cssClass="lg-head"/>
+                    <model predicate="parent::list" behaviour="block" cssClass="list-head"/>
+                    <model output="print" predicate="parent::div and count(ancestor::div) = 1" behaviour="pass-through">
+                        <param name="content" value="node()"/>
+                        <param name="title" value="normalize-space(string-join(.//text()[not(ancestor::note)]))"/>
+                        <pb:template xmlns="" xml:space="preserve"><h1 class="tei-head chapter-head" data-running-head="[[title]]">[[content]]</h1></pb:template>
+                    </model>
+                    <model predicate="parent::div" behaviour="heading">
+                        <param name="level" value="count(ancestor::div)"/>
+                    </model>
+                    <model behaviour="block"/>
+                </elementSpec>
+                <elementSpec ident="hi" mode="change">
+                    <model predicate="@rendition = ('italic', '#italic') or @rend = 'italic'" behaviour="inline" cssClass="italic">
+                        <outputRendition xml:space="preserve">
+                        font-style: italic;
+                        </outputRendition>
+                    </model>
+                    <model behaviour="inline" useSourceRendition="true"/>
+                </elementSpec>
+
+                <elementSpec ident="note" mode="change">
+                    <model predicate="$parameters?mode='register-overview' and $parameters?show-notes and text()" behaviour="block"/>
+                    <model predicate="$parameters?mode='register-overview' and not($parameters?show-notes)" behaviour="omit"/>
+                    <model predicate="parent::person or parent::personGrp or parent::place or parent::org" behaviour="block"/>
+                    <model predicate="$parameters?mode=('toc', 'breadcrumb', 'register') or ancestor::listAnnotation" behaviour="omit"/>
+                    <model predicate="@place = 'margin'" behaviour="inline" cssClass="margin-note">
+                        <desc>Marginal summary of the original print, shown next to the text</desc>
+                    </model>
+                    <model behaviour="note">
+                        <param name="place" value="@place"/>
+                        <param name="label" value="@n"/>
+                    </model>
+                </elementSpec>
+
+                <elementSpec ident="label" mode="change">
+                    <model predicate="ancestor::note" behaviour="inline" cssClass="note-label"/>
+                    <model behaviour="inline"/>
+                </elementSpec>
+
+                <elementSpec ident="bibl" mode="change">
+                    <model predicate="@resp = '#bb'" behaviour="inline" cssClass="bibl-balbin"/>
+                    <model predicate="@resp = '#ed'" behaviour="inline" cssClass="bibl-editor"/>
+                    <model behaviour="inline"/>
+                </elementSpec>
+            </schemaSpec>
+        </body>
+    </text>
+</TEI>
