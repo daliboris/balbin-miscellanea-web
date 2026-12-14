@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Indentation removal (src/xslt/remove-indentation.xsl). -->
+<x:description xmlns:x="http://www.jenitennison.com/xslt/xspec"
+  stylesheet="../xslt/remove-indentation.xsl">
+
+  <x:scenario label="indentation between elements">
+    <!-- XSpec drops whitespace-only text in x:context; x:text keeps it -->
+    <x:context>
+      <p><persName>Práżyce</persName><x:text>&#10;         </x:text><seg>, který</seg><seg
+        xml:space="preserve"><x:text>&#10;   </x:text></seg><hi><x:text> </x:text></hi></p>
+    </x:context>
+    <x:expect label="removed outside xml:space='preserve', kept inside and without a line break"
+      test="string(/p) eq 'Práżyce, který&#10;    '" />
+  </x:scenario>
+
+</x:description>

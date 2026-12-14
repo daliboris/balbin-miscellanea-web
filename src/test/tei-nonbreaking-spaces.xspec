@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- No-break spaces in a TEI document (src/xslt/tei-nonbreaking-spaces.xsl); "~" in the expectations stands for
+     U+00A0. -->
+<x:description xmlns:x="http://www.jenitennison.com/xslt/xspec"
+  xmlns:tei="http://www.tei-c.org/ns/1.0"
+  stylesheet="../xslt/tei-nonbreaking-spaces.xsl">
+
+  <x:scenario label="a TEI document">
+    <x:context>
+      <TEI xmlns="http://www.tei-c.org/ns/1.0">
+        <teiHeader><fileDesc><titleStmt><title>a v hlavičce</title></titleStmt></fileDesc></teiHeader>
+        <text>
+          <body>
+            <p xml:id="inside"><seg>byl a v Praze</seg></p>
+            <p xml:id="end-of-node"><seg xml:space="preserve">píše o </seg><hi rendition="italic">rozvláčné mluvě</hi></p>
+            <p xml:id="before-name"><seg xml:space="preserve">jež v </seg><placeName key="x">Mělníka </placeName></p>
+            <p xml:id="split-word"><seg>a k</seg><seg xml:space="preserve"> nim</seg></p>
+            <p xml:id="ordinal"><seg xml:space="preserve">1. </seg><hi>kniha</hi><seg xml:space="preserve"> a 1620. </seg><hi>Viz</hi></p>
+            <p xml:id="milestone"><seg xml:space="preserve">umísťují v </seg><pb n="2"/><hi>krvi</hi></p>
+            <p xml:id="note"><seg>slov a</seg><note><p>u nás</p></note><seg xml:space="preserve"> b</seg></p>
+            <p xml:id="foreign"><seg>s nimi</seg><note xml:lang="de"><p>a b</p></note><bibl xml:lang="la">S. Mon. a Deo</bibl></p>
+            <p xml:id="attribute"><seg n="a v">x</seg></p>
+          </body>
+        </text>
+        <standOff><listPerson><person><persName>Jan z Lipé</persName></person></listPerson></standOff>
+      </TEI>
+    </x:context>
+
+    <x:expect label="inside a text node" test="//tei:p[@xml:id = 'inside']/tei:seg = translate('byl a~v~Praze', '~', '&#xA0;')" />
+    <x:expect label="space at the end of a node before an element"
+      test="//tei:p[@xml:id = 'end-of-node']/tei:seg = translate('píše o~', '~', '&#xA0;')" />
+    <x:expect label="before a name"
+      test="//tei:p[@xml:id = 'before-name']/tei:seg = translate('jež v~', '~', '&#xA0;')" />
+    <x:expect label="word and space in different nodes"
+      test="//tei:p[@xml:id = 'split-word']/tei:seg[2] = translate('~nim', '~', '&#xA0;')
+        and //tei:p[@xml:id = 'split-word']/tei:seg[1] = translate('a~k', '~', '&#xA0;')" />
+    <x:expect label="ordinal number looks into the next node"
+      test="//tei:p[@xml:id = 'ordinal']/tei:seg[1] = translate('1.~', '~', '&#xA0;')
+        and //tei:p[@xml:id = 'ordinal']/tei:seg[2] = translate(' a~1620. ', '~', '&#xA0;')" />
+    <x:expect label="pb does not break a word"
+      test="//tei:p[@xml:id = 'milestone']/tei:seg = translate('umísťují v~', '~', '&#xA0;')" />
+    <x:expect label="a note breaks the word; its text is processed on its own"
+      test="//tei:p[@xml:id = 'note']/tei:seg[2] = ' b'
+        and //tei:p[@xml:id = 'note']/tei:note/tei:p = translate('u~nás', '~', '&#xA0;')" />
+    <x:expect label="text in another language is unchanged"
+      test="//tei:p[@xml:id = 'foreign']/tei:note/tei:p = 'a b'
+        and //tei:p[@xml:id = 'foreign']/tei:bibl = 'S. Mon. a Deo'
+        and //tei:p[@xml:id = 'foreign']/tei:seg = translate('s~nimi', '~', '&#xA0;')" />
+    <x:expect label="attributes are unchanged" test="//tei:seg[@n]/@n = 'a v'" />
+    <x:expect label="header and standOff are unchanged"
+      test="//tei:teiHeader//tei:title = 'a v hlavičce' and //tei:standOff//tei:persName = 'Jan z Lipé'" />
+  </x:scenario>
+
+</x:description>

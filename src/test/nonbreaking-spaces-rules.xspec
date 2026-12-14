@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Rules of no-break spaces (src/xslt/nonbreaking-spaces-rules.xsl); "~" in the expectations stands for U+00A0. -->
+<x:description xmlns:x="http://www.jenitennison.com/xslt/xspec"
+  xmlns:nbsp="https://www.daliboris.cz/ns/xslt/nbsp"
+  stylesheet="../xslt/nonbreaking-spaces-rules.xsl">
+
+  <x:scenario label="one-letter words">
+    <x:scenario label="inside the text">
+      <x:call function="nbsp:replace"><x:param select="'byl v Praze'" /></x:call>
+      <x:expect label="after v" select="'byl v~Praze' => translate('~', '&#xA0;')" />
+    </x:scenario>
+    <x:scenario label="two in a row">
+      <x:call function="nbsp:replace"><x:param select="'a v Praze i s nimi'" /></x:call>
+      <x:expect label="all four" select="'a~v~Praze i~s~nimi' => translate('~', '&#xA0;')" />
+    </x:scenario>
+    <x:scenario label="at the start, upper case, after punctuation">
+      <x:call function="nbsp:replace"><x:param select="'I kdyby (v létě) „a pak“ –z toho'" /></x:call>
+      <x:expect label="I, (v, „a, –z" select="'I~kdyby (v~létě) „a~pak“ –z~toho' => translate('~', '&#xA0;')" />
+    </x:scenario>
+    <x:scenario label="at the end of the text">
+      <x:call function="nbsp:replace"><x:param select="'jež v '" /></x:call>
+      <x:expect label="the trailing space" select="'jež v~' => translate('~', '&#xA0;')" />
+    </x:scenario>
+    <x:scenario label="end of a longer word, other letters">
+      <x:call function="nbsp:replace"><x:param select="'slov Praze, b c'" /></x:call>
+      <x:expect label="unchanged" select="'slov Praze, b c'" />
+    </x:scenario>
+  </x:scenario>
+
+  <x:scenario label="abbreviations">
+    <x:scenario label="from the list">
+      <x:call function="nbsp:replace"><x:param select="'sv. Václav, s. 25, č. 3, r. 1620, kap. 2, tzv. páni'" /></x:call>
+      <x:expect label="after each"
+        select="'sv.~Václav, s.~25, č.~3, r.~1620, kap.~2, tzv.~páni' => translate('~', '&#xA0;')" />
+    </x:scenario>
+    <x:scenario label="end of a sentence with a short word">
+      <x:call function="nbsp:replace"><x:param select="'z rodu. Dále jsou'" /></x:call>
+      <x:expect label="only z" select="'z~rodu. Dále jsou' => translate('~', '&#xA0;')" />
+    </x:scenario>
+    <x:scenario label="end of a longer word ending like an abbreviation">
+      <x:call function="nbsp:replace"><x:param select="'pes. Kůň'" /></x:call>
+      <x:expect label="unchanged" select="'pes. Kůň'" />
+    </x:scenario>
+  </x:scenario>
+
+  <x:scenario label="initials">
+    <x:scenario label="before a name and before a number">
+      <x:call function="nbsp:replace"><x:param select="'J. K. Novák, T. 3, H. 23.'" /></x:call>
+      <x:expect label="all" select="'J.~K.~Novák, T.~3, H.~23.' => translate('~', '&#xA0;')" />
+    </x:scenario>
+    <x:scenario label="before a lower-case word">
+      <x:call function="nbsp:replace"><x:param select="'konec A. tedy'" /></x:call>
+      <x:expect label="unchanged" select="'konec A. tedy'" />
+    </x:scenario>
+  </x:scenario>
+
+  <x:scenario label="ordinal numbers">
+    <x:scenario label="before a lower-case word">
+      <x:call function="nbsp:replace"><x:param select="'1. kniha 2. dekády, 18. století, II. díl, I. kapitola'" /></x:call>
+      <x:expect label="all"
+        select="'1.~kniha 2.~dekády, 18.~století, II.~díl, I.~kapitola' => translate('~', '&#xA0;')" />
+    </x:scenario>
+    <x:scenario label="end of a sentence">
+      <x:call function="nbsp:replace"><x:param select="'roku 1620. Viz'" /></x:call>
+      <x:expect label="unchanged" select="'roku 1620. Viz'" />
+    </x:scenario>
+    <x:scenario label="cardinal number before a verb">
+      <x:call function="nbsp:replace"><x:param select="'roku 1620 byli'" /></x:call>
+      <x:expect label="unchanged" select="'roku 1620 byli'" />
+    </x:scenario>
+  </x:scenario>
+
+  <x:scenario label="regnal numbers">
+    <x:scenario label="joined to the name, not to the next word">
+      <x:call function="nbsp:replace"><x:param select="'Karel IV. je, Ferdinandovi I. Rakouskému, Oldřich I. z Valdeka'" /></x:call>
+      <x:expect label="before the numeral only (z gets its own)"
+        select="'Karel~IV. je, Ferdinandovi~I. Rakouskému, Oldřich~I. z~Valdeka' => translate('~', '&#xA0;')" />
+    </x:scenario>
+    <x:scenario label="M. is an initial, not a regnal number">
+      <x:call function="nbsp:replace"><x:param select="'Viz M. Starý'" /></x:call>
+      <x:expect label="after the initial" select="'Viz M.~Starý' => translate('~', '&#xA0;')" />
+    </x:scenario>
+  </x:scenario>
+
+  <x:scenario label="units">
+    <x:scenario label="known units">
+      <x:call function="nbsp:replace"><x:param select="'5 %, 10 zl., 3 m'" /></x:call>
+      <x:expect label="all" select="'5~%, 10~zl., 3~m' => translate('~', '&#xA0;')" />
+    </x:scenario>
+    <x:scenario label="a word starting like a unit">
+      <x:call function="nbsp:replace"><x:param select="'10 zlatých, 3 muži'" /></x:call>
+      <x:expect label="unchanged" select="'10 zlatých, 3 muži'" />
+    </x:scenario>
+  </x:scenario>
+
+  <x:scenario label="length is kept">
+    <x:call function="nbsp:replace"><x:param select="'a v 1. kn. s. 5 % J. K. Novák'" /></x:call>
+    <x:expect label="same length" test="string-length($x:result) eq string-length('a v 1. kn. s. 5 % J. K. Novák')" />
+  </x:scenario>
+
+</x:description>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Landing page document of the web app (index.html): own version replacing the document of
+  the Jinks profile landing-page (apps/balbin-miscellanea/data/landing/landing.xml, listed in
+  .jinks.json, not to be edited). generate copies this file into the data package
+  (data/landing/landing.xml, Copy-Landing / copy_landing in scripts/lib.*).
+  index.html shows the divisions of type hero (<header>) and about (<section id="about">),
+  each in the language of the page (xml:lang), the first one when the language is missing.
+-->
+<TEI xmlns="http://www.tei-c.org/ns/1.0" xml:id="landing">
+   <teiHeader>
+      <fileDesc>
+         <titleStmt>
+            <title>Rozmanitosti z historie Království českého: úvodní stránka</title>
+         </titleStmt>
+         <publicationStmt>
+            <p>Webová edice českého překladu Balbínových Miscellanea historica regni Bohemiae.</p>
+         </publicationStmt>
+         <sourceDesc>
+            <p>Text úvodní stránky vznikl pro webovou edici.</p>
+         </sourceDesc>
+      </fileDesc>
+   </teiHeader>
+   <text>
+      <body>
+         <div type="hero" xml:lang="cs" rend="two-column">
+            <head>Bohuslav Balbín <hi rend="strong">Rozmanitosti z historie Království
+                  českého</hi></head>
+            <p>Český překlad vybraných knih Balbínových <hi rend="italic">Miscellanea historica
+                  regni Bohemiae</hi> a jeho postřehů o erbech českých šlechtických rodů,
+               s faksimilemi dobových tisků a rejstříky osob, rodů, míst a institucí.</p>
+            <list type="links">
+               <item><ref target="browse.html">Procházet texty</ref></item>
+            </list>
+         </div>
+         <div type="hero" xml:lang="en" rend="two-column">
+            <head>Bohuslav Balbín <hi rend="strong">Miscellanea historica regni
+                  Bohemiae</hi></head>
+            <p>A Czech translation of selected books of Balbín's <hi rend="italic">Miscellanea
+                  historica regni Bohemiae</hi> and of his remarks on the coats of arms of Bohemian
+               noble families, with facsimiles of the early prints and registers of persons,
+               families, places and organizations.</p>
+            <list type="links">
+               <item><ref target="browse.html">Browse the texts</ref></item>
+            </list>
+         </div>
+         <div type="about" xml:lang="cs" n="O edici" rend="two-column">
+            <head>Dějiny Čech ve znamení šlechtických rodů</head>
+            <p>Jezuita Bohuslav Balbín (1621–1688) shromáždil ve svých <hi rend="italic">Rozmanitostech
+                  z historie Království českého</hi> (Praha 1679–1688) obsáhlé zprávy o dějinách,
+               zeměpisu a lidech Čech. Edice zpřístupňuje dvě knihy druhé dekády, vydané roku 1687.
+               První kniha je úvodem ke stematografii Čech: hájí urozenost, vážnost a důstojnost
+               české šlechty, připomíná její svazky s panovnickými a knížecími rody, církevní
+               hodnosti, rytířské řády i válečné velitele a líčí, jak byly rytířské rody povyšovány
+               do panského stavu. Druhá kniha, <hi rend="italic">Tabularium
+                  Bohemo-Genealogicum</hi>, přináší rodokmenné tabule předních českých rodů.</p>
+            <p>Doplňují je Balbínovy <hi rend="italic">Postřehy ohledně znaků českých
+                  velmožů</hi> (<hi rend="italic">Animadversiones ad clypeos</hi>), rukopis sepsaný
+               na přelomu let 1681 a 1682 pro Jakuba Spenera. Vykládají znaky českých knížat
+               a králů i erby Rožmberků, Lobkoviců, Černínů, Slavatů, Šternberků, Martiniců,
+               Berků z Dubé a dalších rodů.</p>
+            <p>Překlad tištěných knih lze číst vedle faksimile tisku z roku 1687. Jména osob, rodů, míst
+               a institucí v textu odkazují do rejstříků, které ukazují všechny jejich výskyty.</p>
+         </div>
+         <div type="about" xml:lang="en" n="About" rend="two-column">
+            <head>The history of Bohemia through its noble families</head>
+            <p>In his <hi rend="italic">Miscellanea historica regni Bohemiae</hi> (Prague,
+               1679–1688) the Jesuit Bohuslav Balbín (1621–1688) gathered extensive accounts of the
+               history, geography and people of Bohemia. The edition presents two books of the
+               second decade, printed in 1687. The first book introduces the stemmatography of
+               Bohemia: it defends the nobility, authority and dignity of the Bohemian nobility and
+               recalls its ties with ruling and princely houses, its church offices, knightly orders
+               and military commanders, and the raising of knightly families to the lordly estate.
+               The second book, the <hi rend="italic">Tabularium Bohemo-Genealogicum</hi>, contains
+               genealogical tables of the leading Bohemian families.</p>
+            <p>They are accompanied by Balbín's <hi rend="italic">Animadversiones ad clypeos</hi>,
+               remarks on the coats of arms of the Bohemian magnates, written for Jacob Spener at
+               the turn of 1681 and 1682. They explain the arms of the Bohemian dukes and kings and
+               of the Rosenbergs, Lobkowicz, Czernin, Slavata, Sternberg, Martinic, Berka of Dubá
+               and other families.</p>
+            <p>The translation of the printed books can be read side by side with the facsimile of
+               the 1687 print. Names of persons, families, places and organizations in the text link to the
+               registers, which list all their occurrences.</p>
+         </div>
+      </body>
+   </text>
+</TEI>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Unique xml:id (src/xslt/make-ids-unique.xsl). -->
+<x:description xmlns:x="http://www.jenitennison.com/xslt/xspec"
+  stylesheet="../xslt/make-ids-unique.xsl">
+
+  <x:scenario label="repeated xml:id">
+    <x:context>
+      <r><a xml:id="x"/><b xml:id="y"/><c xml:id="x"/><d xml:id="x"/></r>
+    </x:context>
+    <x:expect label="first kept, further ones numbered"
+      test="string-join(//@xml:id, ' ') eq 'x y x-dup2 x-dup3'" />
+  </x:scenario>
+
+</x:description>
