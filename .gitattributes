@@ -1,0 +1,8 @@
+# Line endings: normalized to LF in the repository; scripts get the line endings
+# their interpreters need on checkout, whatever core.autocrlf says
+* text=auto
+*.sh text eol=lf
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
