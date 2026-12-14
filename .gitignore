@@ -1,0 +1,21 @@
+# source data (TEI, registers), package of the user accounts (users/balbin-users.xar,
+# passwords in its repo.xml), design sources (design/)
+_data/
+# build output, logs of the scripts
+build/
+# XARs of the Jinks development instance (scripts/lib.*: prepare_jinks / Initialize-Jinks)
+docker/jinks/xar/
+# connection of the local instance (contains a password)
+.existdb.json
+# copies of the input data in the data package (_data is the source; scripts/generate.*
+# copy them, the landing page from apps/balbin-miscellanea/data/landing/)
+apps/balbin-miscellanea-data/data/
+# connections of scripts/upload-data.* (contain passwords); the template stays
+.env
+.env.*
+!.env.example
+# reports of the XSpec tests
+src/test/xspec/
+# local files
+local.*
+*.local.*
